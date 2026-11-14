@@ -35,6 +35,7 @@ Download and unzip the [official starter kit](https://imperialaihack.com/imperia
 ```sh
 python KIT/local_sim.py bot.py --rounds 5 --seed 8319
 python benchmark.py KIT --rounds 8 --seed 37601 --subprocess
+python benchmark.py KIT --rounds 4 --seed 72691 --seats 7 --subprocess
 ```
 
 The official simulator uses unseeded randomness inside its random house bots even when the deal seed is fixed. `benchmark.py` uses seeded scripted opponents and rotates the hero seat. It also checks the ordering and ties of 15,000 five- to seven-card hands against the official evaluator. The subprocess option includes the official 10 ms decision limit and 10 s round bank. Remove it for faster iteration, with elapsed time measured inside the agent’s call.
@@ -54,5 +55,8 @@ Each result is in big blinds per 100 hands. The scripted lineups used eight 1,00
 | Mixed, seed 492763 | 8,000 | +273.2 | 0 |
 | Tight, seed 492763 | 8,000 | −21.5 | 1 |
 | Loose and aggressive, seed 492763 | 8,000 | +521.3 | 0 |
+| Mixed, seven seats, seed 72691 | 4,000 | +257.2 | 0 |
+| Tight, seven seats, seed 72691 | 4,000 | −22.3 | 0 |
+| Loose and aggressive, seven seats, seed 72691 | 4,000 | +478.2 | 0 |
 
-The runs produced zero bot errors and zero exhausted time banks. The longest round used 2.0 seconds of the 10-second allowance in the official simulator. The two tight-lineup samples both lost chips, with round-level standard errors of 13.4 and 11.3 bb/100 respectively.
+The runs produced zero bot errors and zero exhausted time banks. The longest round used 2.0 seconds of the 10-second allowance in the official simulator. The three tight-lineup samples lost chips, with round-level standard errors of 13.4, 11.3 and 21.7 bb/100 respectively. Single 1,000-hand pot-limit and fixed-limit compatibility runs also completed with zero timeouts, errors or exhausted time banks.
