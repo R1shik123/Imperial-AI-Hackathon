@@ -71,3 +71,54 @@ Offline: DBR responses (CFR) to 13 ACPC agents from >=8.4M hands each; greedy su
 ### CS-RNR "Agents That Certify Their Own Exploits" (Li & Huang 2026 preprint) - read fully
 Detection: pooled opponent action cells, anytime-valid confidence sequences, Bonferroni alpha/m, flag when interval clears f*±delta; conservative excess sizes exploit; restricted response with pin levels p, certificate B<=eps_max via full best response; checkpoints 40..640 hands. Leduc: CS-RNR +0.209 (exploitability 0.1496<=0.15) vs gate +0.034, fixed mix +0.227 but exploitability 2.04; 0 losing matchups; diffuse leaks need ~10^3 observations. Fit: detection layer cheap (one sqrt/log per update); certificate/solves not feasible -> replace with offline sim-measured worst-case tables.
 
+
+## Source verification (14 Nov, second pass, with the corrected links)
+
+### heyo392.github.io/blog.html?post=pokerbots
+- **Verified.** Read in full in a browser, since the post is rendered with JavaScript. Dated 2026-02-26; the team "Heyo999" says it won MIT Pokerbots 2026.
+- **Game:** heads-up no-limit, 3 hole cards with a discard, 200bb reset every hand.
+- **Contest limits:** 60 s per 1,000 hands, 1 GB of memory, a 100 MB zip.
+- **Method:**
+  - VR-MCCFR+ on 128 threads at 10M hands/s, about 3 trillion self-play hands, about 10M infosets.
+  - Card buckets: EMD k-means on equity histograms (flop and turn). The river feature is equity against **8 predefined hand categories**, which is then clustered.
+  - The river table has more than 900M entries, so river buckets were computed live.
+  - Opponent bet sizes were mapped onto their tree with pseudo-harmonic action translation.
+  - The exported strategy used 8-bit quantisation and pruned actions below a minimum frequency, which amounts to thresholding.
+  - "Trembling hand" training.
+  - Evaluation used 100M-hand snapshot matches.
+- **Correction to pasted idea B:** the 8-category river equity is a feature for *abstraction clustering* (picking which CFR bucket a hand falls in). It is not a fast river-EV estimator, and the post makes no timing or accuracy claim for it.
+- **Fit for us:** a blueprint of this size (10M infosets, over 100 MB of tables) is far beyond 200 KB and 10 ms. These ideas transfer:
+  - pseudo-harmonic action mapping;
+  - thresholding or pruning a strategy table;
+  - replaying logs to compare opponents' actions against our policy.
+
+### github.com/conorarmstrong/pluribus
+- **Verified.** It resolves to the repository conorarmstrong/noregrets, "Pluribus AI Poker Bot", a Rust implementation for 2–6 players with 100bb reset every hand.
+- Its README says this is **not the current version**.
+- **Ranges:** every seat's range is Bayes-updated "with a floor, so nothing is ever fully ruled out". Live play enables "likelihood-calibrated belief widening"; self-play keeps exact Bayes.
+- **Off-tree bets:** re-solved at the actual size, or mapped to the nearest abstract action in log space.
+- `--menu pluribus` is a `train` option.
+- **The pasted ε ≈ 0.15 floor was NOT found in the README text read.** One summary of the unread remainder mentions a 2% floor; that is unverified.
+
+### github.com/TaherMerchant25/Texas-Holdem-AI-Poker-2025
+- **Exists:** standard no-limit hold'em, Python standard library only.
+- `Raisep.py` / `AdaptiveRaisePlayer`:
+  - Keeps the last 15 opponent actions and computes a fold frequency plus an "aggressive" flag (bets + raises + all-ins over actions > 0.4).
+  - Raise size = pot × uniform[1, 2), not scaled by opponent stats.
+  - The aggression-adjustment code is never called.
+  - Hand strength is a fixed lookup by hand category.
+- **Verdict:** a weak reference.
+
+### github.com/lisaloopbot/lisaloop
+- **HTTP 404.** It does not exist, so none of the OpponentProfiler claims can be verified.
+
+### github.com/ngnnah/python_AutonomousPokerbot
+- **Exists.** Built for MIT Pokerbots, January 2021.
+- The README describes Hero v6 as tight-aggressive "plus randomness".
+- Its claimed results (">50% winrate", above-average ELO) appear only as images and are unverified.
+
+### github.com/jeffelin/CFR_pokerbot
+- **Exists.** Built for the MIT 2026 discard variant.
+- The README lists 7 archetypes (Fish, Random Weak, TAG, LAG, GTO, Nit, Maniac) with priors (25/30/10/10/10/10/5%), the update rule P(type|action) ∝ P(action|type)·P(type), and a counter-strategy table.
+- **No classifier thresholds are given.** The ULTRON code path named in the README was not found in the repository tree.
+- Its "+1,006 BB/100" is self-reported against the starter bot.
