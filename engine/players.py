@@ -67,6 +67,7 @@ class SubprocessPlayer:
         self.setup_timeout = setup_timeout
         self.stderr_path = stderr_path
         self.stats = _Stats()
+        self.evaluator = None
         self.proc = None
         self.lines = None
         self.flooded = False
@@ -199,6 +200,7 @@ class SubprocessPlayer:
                 self.load_error = text
                 self.stats.note_error(text, self._strip)
                 return
+            self.evaluator = msg.get("evaluator")
         self.next_id += 1
         if not self._send({"id": self.next_id, "type": "new_table", "info": info}):
             return

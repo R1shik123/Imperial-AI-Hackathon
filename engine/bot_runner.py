@@ -43,7 +43,11 @@ def main():
     except Exception:
         send({"type": "load_error", "error": traceback.format_exc(limit=6)})
         return
-    send({"type": "loaded"})
+    loaded = {"type": "loaded"}
+    evaluator = getattr(module, "EQUITY_BACKEND", None)
+    if isinstance(evaluator, str):
+        loaded["evaluator"] = evaluator
+    send(loaded)
 
     agent = None
     for line in sys.stdin:

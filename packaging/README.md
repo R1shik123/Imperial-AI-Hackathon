@@ -1,6 +1,6 @@
 # Packaged open-source bot: Lucas Hsu's Fullhouse finalist
 
-`lucas_bot_packaged.py` is a competition-ready single file: an `Agent` class, Python standard library only, 154 KB. It's built from Lucas Hsu's published Fullhouse finalist (`v16_squeeze_C_metacap`, MIT licence, pinned at commit 8b98ee3e, SHA-256 `ffa1ac50…`), the same bot `field/fullhouse_lucas.py` uses as a sparring partner.
+`lucas_bot_packaged.py` is the `Agent` used for sparring in the mixed, tight, adaptive and pressure fields. It is built from Lucas Hsu's published Fullhouse finalist (`v16_squeeze_C_metacap`, MIT license, pinned at commit 8b98ee3e, SHA-256 `ffa1ac50…`). The historical `field/fullhouse_lucas.py` entry also uses this build. [Upstream source](https://github.com/lucashsu007-create/fullhouse-hackathon-write-up-repo/tree/8b98ee3efce3b224177609352258dc86db901cce) · [Full license](LICENSE-lucas)
 
 **Rebuild:**
 
@@ -12,9 +12,9 @@ The build checks the source's SHA-256 and asserts every edit.
 
 ## What was changed to make it legal and functional here
 
-1. **eval7 (a C extension) replaced by a pure-stdlib shim.** It covers `Card`, `evaluate` and `HandRange(...).hands`.
-   - Without it, every equity call returns `None` and the bot silently plays its heuristic fallback. **That includes `field/fullhouse_lucas.py` on any machine without eval7**, so the sparring results so far may have been against the fallback.
-   - The shim agrees with `bot.hand_rank` on 20,000 random 7-card comparisons (0 disagreements). The range parser reproduces the expected combo counts.
+1. **Native eval7 with a standard-library fallback.** The fallback covers `Card`, `evaluate` and `HandRange(...).hands`.
+   - The former opponent adapter loaded upstream directly. Before native `eval7` was installed, it returned `None` for equity calls and played the heuristic fallback on the Windows host.
+   - The shim matched the dealer evaluator on 20,000 random comparisons using pairs of pockets on the same flop, turn or river. All 169 starting-hand classes had the expected combo counts and all seven range strings used by the entrant loaded with nonempty combo lists. The parser covers the syntax used by this entrant.
 2. **Time budgets.** The bot was tuned for Fullhouse's 2 s per action (0.2–0.45 s per equity call). Each equity call now gets at most 2.5 ms; the Agent lowers this as the round's bank drains, and the minimum number of Monte Carlo iterations drops from 120 to 30.
    - At 2.5 ms, a test spot gives equity 0.704 (SD 0.046) against 0.712 with a 200 ms budget.
 3. **Agent adapter.**
@@ -43,4 +43,10 @@ The benchmarks ran with 3 parallel jobs, so the 1–7 timeouts seen there come m
 - **Possible uses:**
   - a stronger, legal sparring opponent (replace `field/fullhouse_lucas.py`'s eval7-less load with this file);
   - a source of preflop charts or the opponent classifier, to borrow into our bot.
-- **Licence:** the MIT notice is in the file header and must stay with any copy.
+- **License:** keep the MIT notice and license with any copy.
+
+## Vikram v12
+
+`vikram_bot.py` carries the MIT-licensed Fullhouse submission from Vikknows at commit `cb16737fea04805f2ab1bd7f6a6de6f9bb0ea974`. The upstream file's SHA-256 is `eabc9e5b6b207345084f0e4d456d14568a0cf0bf492e42a6dd41b4156f392ac5`. The author reports results against their own synthetic fields in 4–6-player games. [Source](https://github.com/Vikknows/Fullhouse-Hackathon/blob/cb16737fea04805f2ab1bd7f6a6de6f9bb0ea974/bots/submission_candidate/bot.py) · [Author's evaluation](https://github.com/Vikknows/Fullhouse-Hackathon/blob/cb16737fea04805f2ab1bd7f6a6de6f9bb0ea974/PROJECT_README.md) · [Full license](LICENSE-vikram)
+
+The local port shares Lucas's evaluator selection. Its adapter sets the Imperial blinds and starting stack, maps seven- and eight-seat positions, supplies the last 200 public actions from completed hands with their street labels, seeds its own randomness, and clamps the output to the legal actions. It keeps the upstream decision budget because it trains as an opponent. Replays report the evaluator version and source hashes. Use this entry through `bench.py --field adaptive` or seat it explicitly with `--opponent packaging/vikram_bot.py`.

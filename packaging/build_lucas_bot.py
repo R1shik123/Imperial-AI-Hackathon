@@ -7,10 +7,8 @@ pinned file hero_bots/bot_v16_squeeze_C_metacap/bot.py @ 8b98ee3e, SHA-256
 ffa1ac5083482a96b240ce2a3dcff8f329333184f9006231d0c42bbbc877810a (checked below).
 
 What the build changes, and why:
-  1. eval7 (a C extension the sandbox doesn't have) is replaced by a pure-stdlib shim exposing
-     the only parts the bot uses: Card (hashable, str() -> 'As'), evaluate(cards) -> comparable
-     int, HandRange(str).hands. Without this every equity call returns None and the bot silently
-     plays its cruder heuristic fallback.
+  1. Use native eval7 where installed. A standard-library shim provides Card, evaluate and
+     HandRange on hosts without the extension, so the equity engine still runs.
   2. Time budgets: the bot was tuned for Fullhouse's 2 s/action (0.2-0.45 s per equity call).
      Imperial allows 10 ms/decision and 10 s/1,000 hands, so the per-call budget becomes a
      module global (default 2.5 ms) that the Agent lowers as the round's bank is used up.
@@ -28,7 +26,7 @@ EXPECTED_SHA = 'ffa1ac5083482a96b240ce2a3dcff8f329333184f9006231d0c42bbbc877810a
 
 HEADER = '''# Imperial AI Hack packaging of Lucas Hsu's Fullhouse finalist bot (v16_squeeze_C_metacap).
 # Upstream: github.com/lucashsu007-create/fullhouse-hackathon-write-up-repo @ 8b98ee3e (MIT licence).
-# Built by packaging/build_lucas_bot.py: pure-stdlib eval7 shim, 10 ms time budgets, Imperial
+# Built by packaging/build_lucas_bot.py: eval7 with a stdlib fallback, 10 ms time budgets, Imperial
 # Agent adapter. Strategy code below the shim is upstream except the asserted budget edits.
 #
 # MIT License. Copyright (c) 2026 lucashsu007-create. Permission is hereby granted, free of
@@ -264,7 +262,9 @@ EDITS = [
     # (old, new, expected count)
     ('try:\n    import eval7\n    _HAVE_EVAL7 = True\nexcept Exception:                              # pragma: no cover\n'
      '    eval7 = None\n    _HAVE_EVAL7 = False\n',
-     'eval7 = _Eval7Shim\n_HAVE_EVAL7 = True\n', 1),
+     'try:\n    import eval7\nexcept ImportError:\n    eval7 = _Eval7Shim\n'
+     '    EQUITY_BACKEND = "stdlib eval7 shim"\nelse:\n    from importlib.metadata import version\n'
+     '    EQUITY_BACKEND = "eval7 " + version("eval7")\n_HAVE_EVAL7 = True\n', 1),
     ('_EQ_TIME_BUDGET = 0.45        # default seconds of wall time for one equity call',
      '_EQ_TIME_BUDGET = 0.0025      # Imperial: 10 ms/decision; the Agent lowers this as the bank drains', 1),
     ('_EQ_MIN_ITERS = 120', '_EQ_MIN_ITERS = 30', 1),

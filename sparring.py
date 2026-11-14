@@ -17,6 +17,7 @@ from bench import FIELDS, HERE, MAX_DECISION_MS, one
 
 INBOX_INTERVAL = 300
 INBOX_LIMIT = 12
+ROTATION = ('adaptive', 'mixed', 'pressure', 'tight')
 
 
 def publish_replay(replay, inbox, session_name):
@@ -82,8 +83,10 @@ def main():
         parser.error('use 1–1,000 hands, nonnegative rounds and interval, at least one replay and a timeout up to 25 ms')
     if not args.bot.is_file():
         parser.error(f'bot file not found: {args.bot}')
-    if not (Path(HERE) / 'training-data' / 'lucas_bot.py').is_file():
-        parser.error('set up the Lucas sparring bot as described in TRAINING.md')
+    lineups = {field: [str(Path(HERE, name)) for name in FIELDS[field]] for field in ROTATION}
+    for path in sorted({path for lineup in lineups.values() for path in lineup}):
+        if not Path(path).is_file():
+            parser.error(f'sparring opponent file not found: {path}')
     inbox = args.inbox.resolve() if args.inbox else None
     if inbox is not None:
         try:
@@ -99,7 +102,7 @@ def main():
     print(f'Sparring logs: {session}. Create {stop.name} in that folder to stop after the current round.', flush=True)
     if inbox is not None:
         print(f'Replay inbox: {inbox} (up to {INBOX_LIMIT} pending reviews).', flush=True)
-    fields = (('mixed', 6), ('mixed', 7), ('mixed', 8), ('tight', 6), ('tight', 7), ('tight', 8))
+    fields = tuple((field, seats) for seats in (6, 7, 8) for field in ROTATION)
     first_seed = time_ns()
     recent = deque()
     overdue = deque()
@@ -123,11 +126,13 @@ def main():
                 if not snapshot.is_file():
                     compile(content, str(bot), 'exec')
                     snapshot.write_bytes(content)
-                lineup = [str(Path(HERE) / name) for name in FIELDS[field][:seats - 1]]
+                lineup = lineups[field][:seats - 1]
                 round_info.update(bot_sha256=digest)
                 print(f'Starting {seats}-seat {field} round, seed {seed}, bot {digest[:12]} ({bot.name})', flush=True)
                 table = one((str(snapshot), seed, args.hands, args.timeout, lineup, 2000.0, replays))
                 round_info['stats'] = table['CANDIDATE']
+                round_info['evaluators'] = {name: stats['evaluator'] for name, stats in table.items()
+                                            if 'evaluator' in stats}
                 played += 1
                 replay = replays / f'{seed}.json'
                 recent.append(replay)

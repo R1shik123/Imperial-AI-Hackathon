@@ -1,6 +1,6 @@
 # Imperial AI Hack packaging of Lucas Hsu's Fullhouse finalist bot (v16_squeeze_C_metacap).
 # Upstream: github.com/lucashsu007-create/fullhouse-hackathon-write-up-repo @ 8b98ee3e (MIT licence).
-# Built by packaging/build_lucas_bot.py: pure-stdlib eval7 shim, 10 ms time budgets, Imperial
+# Built by packaging/build_lucas_bot.py: eval7 with a stdlib fallback, 10 ms time budgets, Imperial
 # Agent adapter. Strategy code below the shim is upstream except the asserted budget edits.
 #
 # MIT License. Copyright (c) 2026 lucashsu007-create. Permission is hereby granted, free of
@@ -233,7 +233,14 @@ class _Eval7Shim:
 
 _Eval7Shim._STRAIGHTS = tuple(_Eval7Shim._straight_high(m) for m in range(8192))
 
-eval7 = _Eval7Shim
+try:
+    import eval7
+except ImportError:
+    eval7 = _Eval7Shim
+    EQUITY_BACKEND = "stdlib eval7 shim"
+else:
+    from importlib.metadata import version
+    EQUITY_BACKEND = "eval7 " + version("eval7")
 _HAVE_EVAL7 = True
 
 BOT_NAME = "v16_squeeze_C_metacap"

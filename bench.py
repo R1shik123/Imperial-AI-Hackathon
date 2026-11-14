@@ -19,15 +19,26 @@ from engine import FixedHandsTable  # noqa: E402
 from engine.players import SubprocessPlayer  # noqa: E402
 
 MAX_DECISION_MS = 25.0
+LUCAS = 'packaging/lucas_bot_packaged.py'
+VIKRAM = 'packaging/vikram_bot.py'
+OPPONENT_DEPENDENCIES = {
+    VIKRAM: (LUCAS,),
+    'field/fullhouse_lucas.py': (LUCAS,),
+    'field/polar_river.py': ('field/_lib.py', 'field/balanced.py'),
+}
 
 FIELDS = {
     "kit": ["examples/tight_aggressive.py", "examples/starter_bot.py", "examples/calling_station.py",
             "examples/random_bot.py", "examples/tight_aggressive.py", "examples/starter_bot.py",
             "examples/calling_station.py"],
-    "mixed": ["field/fullhouse_lucas.py", "field/nit.py", "field/lag.py", "field/shover.py", "field/balanced.py",
+    "mixed": [LUCAS, "field/nit.py", "field/lag.py", "field/shover.py", "field/balanced.py",
               "examples/tight_aggressive.py", "examples/calling_station.py"],
-    "tight": ["field/fullhouse_lucas.py", "field/nit.py", "field/balanced.py", "examples/tight_aggressive.py",
+    "tight": [LUCAS, "field/nit.py", "field/balanced.py", "examples/tight_aggressive.py",
               "field/nit.py", "field/balanced.py", "examples/tight_aggressive.py"],
+    "pressure": [LUCAS, "field/repeated_counterraise.py", "field/overbet_pressure.py", "field/overbet_bluffer.py",
+                 "field/polar_river.py", "field/balanced.py", "field/lag.py"],
+    "adaptive": [VIKRAM, LUCAS, "field/polar_river.py", "field/nit.py", "field/joca.py",
+                 "field/station.py", "examples/tight_aggressive.py"],
     # Copies of real opponents' stats (softer than the real ladder).
     "soft": ["field/joca.py", "field/shover.py", "field/lag.py", "field/nit.py",
              "field/station.py", "field/v1.py", "examples/tight_aggressive.py"],
@@ -98,6 +109,8 @@ def one(args):
         st = players[i].stats
         out[name] = {**st.as_dict(), 'chips': res['chips'][i], 'hands': res['hands'], 'ms': st.total_ms,
                      'illegal': getattr(players[i], 'illegal_actions', 0)}
+        if players[i].evaluator:
+            out[name]['evaluator'] = players[i].evaluator
     candidate_seat = next(i for i, (name, _) in enumerate(seats) if name == 'CANDIDATE')
     candidate = players[candidate_seat]
     latencies = sorted(candidate.accepted_ms)
@@ -117,6 +130,14 @@ def one(args):
                                       for label, file in seats if label != 'CANDIDATE'},
                   'first_failures': candidate.failures,
                   'seed': seed, 'round': out, 'hands': res['log']}
+        opponent_paths = {Path(file).resolve() for file in opponents}
+        dependencies = {name for opponent, support in OPPONENT_DEPENDENCIES.items()
+                        if Path(HERE, opponent).resolve() in opponent_paths
+                        for name in support}
+        if dependencies:
+            replay['opponent_dependency_sha256'] = {
+                name: sha256(Path(HERE, name).read_bytes()).hexdigest() for name in sorted(dependencies)
+            }
         pending = path.with_suffix('.tmp')
         pending.write_text(json.dumps(replay), encoding='utf-8')
         pending.replace(path)

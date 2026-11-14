@@ -2,20 +2,23 @@
 
 Use the official Imperial engine for final comparisons. `bench.py` seats our Python bot in a separate runner with a strict 10 ms decision timeout and a 10 s round bank by default. The live portal announced 25 ms during Saturday’s ladder. Use `--timeout 25` to match that setting. Sparring opponents get up to 2 s per decision by default with no round bank. Both sides play no-limit at 10/20 with 2,000 chips reset every hand. We test six to eight seats because the live ladder also dealt six-seat tables. [Imperial ladder rules](https://imperialaihack.com/pokerbots#rules)
 
-## Published Fullhouse finalist
+## Sparring opponents
 
-Lucas Hsu reports placing fifth in the Fullhouse international championship. Download his public, MIT-licensed entry at the pinned revision below. It runs as an opponent through a state adapter and stays outside the submission. The adapter supplies the same game state to the entrant’s strategy, including seven- and eight-seat positions. This test uses Imperial’s rules and may differ from the entrant’s original Fullhouse environment. [Finalist source and write-up](https://github.com/lucashsu007-create/fullhouse-hackathon-write-up-repo/tree/8b98ee3efce3b224177609352258dc86db901cce)
+The continuous pool has 14 distinct opponent entries across four lineups. The two published Fullhouse entries run under Imperial's blinds and stack resets with up to two seconds per opponent action. They prefer native `eval7` and use a standard-library evaluator on a clean Python installation. Replays report the evaluator each opponent loaded. [Packaged opponents and provenance](packaging/README.md)
+
+To match the native evaluator used on the Windows training machine, install the pinned version in the runner's Python environment. On Windows use `py -3.12 -I -m pip install -r requirements-sparring.txt`. On Linux or a Codespace, use `python3.12 -m pip install -r requirements-sparring.txt` inside the environment you use for sparring. The opponent subprocess uses Python's isolated mode, so install into that environment's regular package directory rather than with `--user`.
+
+| Lineup | What it tests |
+| --- | --- |
+| `adaptive` | Lucas Hsu and Vikram v12 plus a river overbettor, a nit, a wide scripted profile, a station and the kit's tight-aggressive bot. |
+| `mixed` | Lucas, a nit, a loose-aggressive bot, an all-in specialist, a balanced bot, the kit's tight-aggressive bot and its calling station. |
+| `pressure` | Lucas together with repeated counterraises, value-heavy and bluff-heavy postflop overbets, a polar river bettor, a balanced bot and a loose-aggressive bot. |
+| `tight` | Lucas with different seats filled by the nit, balanced and tight-aggressive policies. |
+
+As of 14 November, the mixed and tight fields seat the packaged Lucas entry. Windows runs that used the old adapter ran the upstream heuristic fallback before `eval7` was installed. Compare results within a single lineup and match the source hashes and evaluator versions.
 
 ```powershell
-New-Item -ItemType Directory -Force training-data | Out-Null
-curl.exe -fL https://raw.githubusercontent.com/lucashsu007-create/fullhouse-hackathon-write-up-repo/8b98ee3efce3b224177609352258dc86db901cce/hero_bots/bot_v16_squeeze_C_metacap/bot.py -o training-data/lucas_bot.py
-Get-FileHash training-data/lucas_bot.py -Algorithm SHA256
-```
-
-Expected SHA-256 `ffa1ac5083482a96b240ce2a3dcff8f329333184f9006231d0c42bbbc877810a`.
-
-```powershell
-py -3.12 bench.py bot.py --field mixed --seats 8 --rounds 8 --jobs 1 --record training-data/ladder-eight
+py -3.12 bench.py bot.py --field adaptive --seats 8 --rounds 8 --jobs 1 --timeout 25 --record training-data/ladder-eight
 py -3.12 analyze_training.py training-data/ladder-eight/candidate
 ```
 
@@ -27,7 +30,7 @@ Use `--seats 6`, `7` or `8` to select a table size. Repeat `--opponent` to contr
 py -3.12 sparring.py
 ```
 
-The command starts a mixed or tight 1,000-hand round at each table size in rotation. It loads and hashes the current bot once per round, so each replay corresponds to the file that played. The session keeps round summaries and the 32 latest full replays under `training-data/sparring/`. Run `analyze_training.py` on that session’s `replays` folder or send selected rounds to the five-minute review queue. Press Ctrl+C in the foreground or create a file named `stop` in the printed session directory to finish the current round and exit. [Replay queue setup](docs/REPLAY_WORKFLOW.md#internal-matches)
+The command rotates 1,000-hand games through all four lineups at six, seven and eight seats. It loads and hashes the current bot once per round, so each replay corresponds to the file that played. The session keeps round summaries and the 32 latest full replays under `training-data/sparring/`. Run `analyze_training.py` on that session’s `replays` folder or send selected rounds to the five-minute review queue. Press Ctrl+C in the foreground or create a file named `stop` in the printed session directory to finish the current round and exit. [Replay queue setup](docs/REPLAY_WORKFLOW.md#internal-matches)
 
 ## Hosted platforms
 

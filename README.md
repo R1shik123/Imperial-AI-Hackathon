@@ -28,11 +28,11 @@ Results below come from different fields, stack depths, rule sets, and evaluatio
 | ASHE and QuantPlay | ASHE’s authors tested on multiple opponent archetypes. QuantPlay reports **−21.1 ± 9.4 bb/100** against GTO Wizard AI. | Adaptation and exploitation, benchmark sensitivity, and the limits of scripted opponents. [ASHE paper](https://nn.cs.utexas.edu/downloads/papers/xun.aaai18.pdf) · [QuantPlay](https://github.com/aeneassoft/QuantPlay) |
 | MaxSmd’s Poker AI | Author reports **+7.9 ± 26.0 bb/100** vs Slumbot, with the interval crossing zero. | A Rust blueprint and real-time re-solving. The match illustrates the variance introduced by a few large pots. [GitHub](https://github.com/MaxSmd/poker-ai/blob/main/docs/summary.md) |
 
-The agent uses the official Imperial interface and the compact preflop, opponent modeling, shared sampling and limited lookahead ideas in the [architecture](docs/ARCHITECTURE.md). The published Fullhouse finalist is available as a sparring opponent.
+The agent uses the official Imperial interface and the compact preflop, opponent modeling, shared sampling and limited lookahead ideas in the [architecture](docs/ARCHITECTURE.md). The [current framework handoff](docs/CURRENT_FRAMEWORK.md) records the live build, testing and the work in progress.
 
 ## Local testing
 
-The repository includes the Imperial starter engine and examples. Run these from the repository using Python 3.12. Set up the Lucas finalist as described in the [training guide](TRAINING.md) before running the mixed field.
+The repository includes the Imperial starter engine, example opponents and two published Fullhouse entrants adapted for local sparring. Run the commands from the repository using Python 3.12. [Training guide](TRAINING.md)
 
 ```sh
 python bench.py bot.py --field kit --seats 7 --rounds 4 --seed 9694 --jobs 1

@@ -1,6 +1,6 @@
 # Imperial ladder replay findings
 
-## Current architecture, Saturday rounds 13–37
+## Current architecture, Saturday rounds 13–39
 
 The first-party v4 build (`547baadf2639`) played rounds 13–21. The v5 build (`ce420ff4555f`) fixed position indexing at six seats and first played round 22. Its first nine rounds were all seven-seat tables, where the position thresholds are identical to v4. The lineups and deals vary between rounds. [Imperial results](https://imperialaihack.com/pokerbots#team)
 
@@ -24,6 +24,10 @@ The first-party v4 build (`547baadf2639`) played rounds 13–21. The v5 build (`
 | 36 | v5 | 8 | −7,043 | −35.2 | 0 |
 | 22–36 total | v5 | 6–8 | −50,126 | −16.7 | 1 |
 | 37 | v6 | 8 | +8,625 | +43.1 | 0 |
+| 38 | v6 | 8 | +4,665 | +23.3 | 0 |
+| 39 | v6 | 8 | −6,815 | −34.1 | 1 |
+
+Round 39 lost 100 BB each in hands 503, 504 and 798. Hand 504 called three streets with kings and a queen kicker, including a 70.5 BB river call at a 35% price. Hand 798 called a turn shove for 80.65 BB at a 39% price with about 5% equity against the shown cards. The expensive terminal river calls together lost 68.9 BB at the decision, while five cheaper calls earned 75.7 BB. There were also strong winners. In hand 401 the turn raise with a flush won 102.5 BB. In round 38, calling 89.7 BB on the turn with an ace-high flush earned 101.5 BB. [Replay review workflow](REPLAY_WORKFLOW.md)
 
 ### What drove the losses
 
