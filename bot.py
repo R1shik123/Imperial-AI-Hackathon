@@ -1,6 +1,8 @@
 """A range-based no-limit Hold'em agent for Imperial AI Hack's Poker Bots track."""
 
 import gc
+from itertools import chain, combinations
+from math import ceil
 from random import Random
 from time import perf_counter
 
@@ -99,6 +101,9 @@ def starting_strength(first, second):
 
 
 STARTING = tuple(tuple(starting_strength(a, b) for b in DECK) for a in DECK)
+RIVER_HOLDINGS = [(CARD_BITS[a] | CARD_BITS[b], STARTING[a][b]) for a, b in combinations(DECK, 2)]
+# A time-limited prefix should cover the deck instead of favoring low card indices.
+Random(20417).shuffle(RIVER_HOLDINGS)
 
 
 def card_bits(cards):
@@ -238,48 +243,95 @@ def current_quality(value, board_rank, board_pairs):
     return (0.06, 0.40, 0.72, 0.94, 1.06, 1.15, 1.24, 1.30, 1.34)[category]
 
 
+def holding_weight(strength, cutoff, adjustment=0.0):
+    """The integer weight corresponding to the range model's acceptance chance."""
+    weight = 77 + (strength - cutoff) * 2.7
+    weight = 12 if weight < 12 else min(100, weight)
+    return ceil(max(7, min(100, weight + adjustment)))
+
+
+def river_equity(hole_bits, board, cutoff, bias, rng, deadline):
+    """Enumerate a heads-up river range, stopping early on a slow host."""
+    board_bits = card_bits(board)
+    blocked = hole_bits | board_bits
+    mine = hand_rank(blocked)
+    board_rank = hand_rank(board_bits)
+    board_pairs = board_pair_strength(board)
+    bias_scale = 95 * bias if bias > 0.16 else 0
+    offset = rng.randrange(len(RIVER_HOLDINGS))
+    holdings = chain(RIVER_HOLDINGS[offset:], RIVER_HOLDINGS[:offset])
+    total = wins = ties = 0
+    for i, (mask, strength) in enumerate(holdings, start=1):
+        if not mask & blocked:
+            theirs = hand_rank(board_bits | mask)
+            adjustment = bias_scale * (current_quality(theirs, board_rank, board_pairs) - 0.62) if bias_scale else 0
+            weight = holding_weight(strength, cutoff, adjustment)
+            total += weight
+            if mine > theirs:
+                wins += weight
+            elif mine == theirs:
+                ties += weight
+        if total and i % 32 == 0 and perf_counter() >= deadline:
+            break
+    return (wins + 0.5 * ties) / total, wins / total
+
+
 def estimate_equity(hole, board, ranges, rng, started=None):
-    """Sample joint ranges without replacement, including split-pot equity."""
+    """Estimate showdown share against card-disjoint opponent ranges."""
+    if not ranges:
+        return 1.0, 1.0
+    now = perf_counter()
+    started = now if started is None else started
+    hole_bits = card_bits(hole)
+    if len(board) == 5 and len(ranges) == 1:
+        cutoff, bias = ranges[0]
+        deadline = min(now + 0.0036, started + 0.0042)
+        return river_equity(hole_bits, board, cutoff, bias, rng, deadline)
+
     known = hole + board
     available = [card for card in DECK if card not in known]
     board_bits = card_bits(board)
-    hole_bits = card_bits(hole)
     complete = 5 - len(board)
     board_rank = hand_rank(board_bits) if complete == 0 else -1
     board_pairs = board_pair_strength(board) if board else 0
     river_rank = hand_rank(board_bits | hole_bits) if complete == 0 else 0
-    opponents = len(ranges)
-    trials = 105 if opponents <= 2 else 76
-    now = perf_counter()
-    deadline = min(now + 0.0015, (started or now) + 0.0030)
+    trials = 105 if len(ranges) <= 2 else 76
+    deadline = min(now + 0.0015, started + 0.0030)
+    weighted_ranges = [(cutoff, 95 * bias if board and bias > 0.16 else 0) for cutoff, bias in ranges]
     equity = 0.0
-    ahead = 0.0
-    take = rng.sample
+    wins = 0
+    samples = 0
     draw = rng.randrange
 
-    for run in range(trials):
-        # Choose from a soft distribution with a small chance of every holding.
-        # Strong ranges get replacement candidates; a failed draw uses the last.
+    for _ in range(trials):
         pool = available.copy()
         opposing = []
-        for cutoff, bias in ranges:
-            for attempt in range(5 if cutoff > 45 else 3):
-                x, y = take(range(len(pool)), 2)
+        for cutoff, bias_scale in weighted_ranges:
+            size = len(pool)
+            while True:
+                x = draw(size)
+                y = draw(size - 1)
+                if y >= x:
+                    y += 1
                 one, two = pool[x], pool[y]
                 mask = CARD_BITS[one] | CARD_BITS[two]
-                accept = max(12, min(100, 77 + (STARTING[one][two] - cutoff) * 2.7))
-                if bias > 0.16 and len(board) >= 3:
+                adjustment = 0.0
+                if bias_scale:
                     quality = current_quality(hand_rank(board_bits | mask), board_rank, board_pairs)
-                    accept = max(7, min(100, accept + 95 * bias * (quality - 0.62)))
-                if draw(100) < accept:
+                    adjustment = bias_scale * (quality - 0.62)
+                if draw(100) < holding_weight(STARTING[one][two], cutoff, adjustment):
                     break
+                # Drop the incomplete trial on timeout. Accepting the last
+                # proposal would add unweighted holdings to tight ranges.
+                if perf_counter() >= deadline:
+                    return equity / max(1, samples), wins / max(1, samples)
             pool[max(x, y)] = pool[-1]
             pool.pop()
             pool[min(x, y)] = pool[-1]
             pool.pop()
             opposing.append(mask)
 
-        full_board = board_bits | card_bits(take(pool, complete)) if complete else board_bits
+        full_board = board_bits | card_bits(rng.sample(pool, complete)) if complete else board_bits
         mine = hand_rank(full_board | hole_bits) if complete else river_rank
         ties = 1
         for mask in opposing:
@@ -289,10 +341,11 @@ def estimate_equity(hole, board, ranges, rng, started=None):
             ties += theirs == mine
         else:
             equity += 1 / ties
-            ahead += ties == 1
-        if run >= 5 and perf_counter() >= deadline:
+            wins += ties == 1
+        samples += 1
+        if perf_counter() >= deadline:
             break
-    return equity / (run + 1), ahead / (run + 1)
+    return equity / samples, wins / samples
 
 
 class Agent:
