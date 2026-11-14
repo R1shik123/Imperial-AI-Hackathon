@@ -27,11 +27,50 @@ AI Poker Arena offers 7/8-seat built-in opponents. The driver starts seeded, unr
 
 ```powershell
 py -3.12 arena_training.py bot.py --seats 7 --hands 8 --seed 741
-py -3.12 arena_training.py bot.py --vs training-data/v2_baseline.py --seats 8 --hands 8 --seed 742
+py -3.12 arena_training.py bot.py --vs field/v3.py --seats 8 --hands 8 --seed 742
 ```
 
-The hosted driver exports each hero decision, the settled hand summary, and a batch health report. Long comparisons are faster locally. Use small hosted batches to verify the API, compare responses to a specific policy, or collect hands for review.
+The hosted driver exports each hero decision, the settled hand summary, and a batch health report. Pass its printed `candidate` or `baseline` log directory to `analyze_training.py` for the same position and decision breakdown as a local run. Long comparisons are faster locally. Use small hosted batches to verify the API, compare responses to a specific policy, or collect hands for review.
 
 Open Poker’s public and private competitions are six-max. Its public tables carry stacks across hands. Use it as a separate six-seat benchmark if that format is wanted. [Open Poker game rules](https://docs.openpoker.ai/platform/game-rules/) · [Private competitions](https://docs.openpoker.ai/compete/private-competitions/)
 
 Generated replays and downloaded sparring code live under ignored `training-data/`. Local dealer replays expose dealt cards for offline analysis. Keep those files out of any live agent’s input.
+
+## Official ladder replays
+
+Open **Your results → Hands → Download all hands** and save the JSON files under the ignored `hands/` directory. `fetch_hands.py` can retrieve them with the team’s read token and add missed-decision counters and bot version.
+
+```powershell
+py -3.12 analyze_training.py hands --largest-losses 8
+```
+
+The analyzer also reads local dealer logs and hosted Arena decision logs. Review positions separately when comparing table sizes. [First 13,000 official hands](docs/LADDER_REPLAYS.md)
+
+## First results
+
+- The hosted driver completed 5 seven-seat and 8 eight-seat smoke hands, then a paired eight-seat smoke run of 2 hands per version. All completed with zero bot errors, timeouts or bank fallbacks. These batches verify the connection and format.
+- The strict subprocess runner timestamps replies on receipt. The current `bot.py` completed 1,000 hands each at seven and eight seats against the starter-kit bots with zero candidate timeouts, errors, illegal actions or exhausted banks. Peak decision latency was 2.075 ms and the largest round bank used was 1.13 s. Hosted candidate timing includes local bot communication. Imperial server scheduling is measured through the portal’s own counters.
+- The exact river evaluator reproduces the three weighted fixtures in [RESEARCH.md](RESEARCH.md#current-sampler-check) and the four-way tie test. The initial sampler-only edit, `88c6555`, trailed the earlier v2 baseline at seven seats by 21.2 bb/100 (eight matched rounds, SE 11.3) and at eight seats by 8.8 (six matched rounds, SE 10.7). These runs used Lucas and preceded the later v3 strategy update.
+- The combined repository candidate SHA-256 `3e9e3c6c09f6…` exceeded frozen v3 by +5.0 bb/100 at seven seats (SE 5.3) and +15.1 at eight (SE 5.3) in eight new matched rounds per size on a tighter field. The candidate had one timeout at each size. Frozen v3 had one at seven and three at eight. Neither had an error, illegal action or bank fallback. The field used Lucas, v3, v2b, v1, the nit and the kit’s tight-aggressive example, plus v2 at eight seats. Seeds passed to `bench.py` were 8441 and 8471.
+
+### Isolated equity changes
+
+After setting up the pinned Lucas bot, run `py -3.12 ablate_equity.py` to regenerate the tested variants and repeat four matched 1,000-hand rounds per table size. All three use v3’s policy with separate random streams for policy and equity. The harness checks generated sources against the tested hashes.
+
+| Change from control | Seven seats, bb/100 ± SE | Eight seats, bb/100 ± SE |
+| --- | ---: | ---: |
+| Exact heads-up river only | −6.4 ± 19.3 | +14.8 ± 33.8 |
+| Corrected rejection through the turn only | −7.2 ± 14.3 | −17.2 ± 29.6 |
+
+All 38,200 candidate decisions across the 24 rounds completed without a missed or illegal decision. Exact enumeration changed 10 of 382 heads-up river decisions with a matching public history. Elapsed-time sampling can still vary across runs.
+
+### River policy pilots
+
+The candidates modify frozen v3 independently. Each uses four paired 1,000-hand rounds per size against Lucas, v3, v2b, v2, the starter-kit tight-aggressive bot and the lag, plus the nit at eight seats.
+
+| Change from v3 | Seven seats, bb/100 ± SE | Eight seats, bb/100 ± SE |
+| --- | ---: | ---: |
+| Street-specific weak-showdown calibration for call margins | −2.1 ± 20.2 | −1.0 ± 8.4 |
+| Four-point call-margin increase in the expensive paired-board two-pair spot | −12.2 ± 13.4 | −6.3 ± 8.5 |
+
+The street-specific candidate had two timeouts at seven seats and zero at eight. The paired-board candidate had three and four. Both stayed within 1.54 s of round time and returned legal decisions without errors. Use the conditional showdown predictions as an offline range-model experiment. The original v3 call policies remain the deployment reference. [Replay attribution](docs/LADDER_REPLAYS.md#prediction-versus-policy)

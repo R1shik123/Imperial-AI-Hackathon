@@ -27,7 +27,7 @@ This is a research record only. It contains no architecture proposal.
 | 7 | Rubin & Watson 2011, AIJ 175, *Computer Poker: A Review* | Full (30 pp) | Exponents flattened (10^18 shows as "1018"). Some equations scrambled (pot odds Eq. 3, EGT Eq. 4, CFR update). Figures are captions only. No prose lost. |
 | 8 | Brown & Sandholm 2019, Science, *Superhuman AI for multiplayer poker* (Pluribus), plus supplement | Full (6 + 30 pp) | Clean |
 | 9 | Brown & Sandholm 2017 (arXiv 1705.02955 v3), *Safe and Nested Subgame Solving* | Full (22 pp incl. App. A–G) | Clean. Proof equations partly mangled. |
-| 10 | Brown & Sandholm 2018, Science, *Libratus* | Full main paper (7 pp) | **Supplementary materials not obtained.** Libratus' compute, hardware and per-decision time are only in the supplement, so they are not covered here. |
+| 10 | Brown & Sandholm 2018, Science, *Libratus* | Full main paper (7 pp), plus supplement retrieved later | The authors’ AEA copy contains the supplement. The follow-up in §10 verifies the hardware and average time per hand. |
 | 11 | Moravčík et al. 2017 (arXiv 1701.01724 v3), *DeepStack* | Full (37 pp incl. supplement) | Figs. 1–6 labels only. Tables 1, 2, 4, 5, 7 flattened but recoverable. In Table 3, rows 3–4 look duplicated. Proof equations mangled. Algorithm 1 line 31 has a typo (in the original or from extraction). |
 
 ## Verdict summary (pasted claims)
@@ -376,7 +376,7 @@ This is a research record only. It contains no architecture proposal.
   - App. D: scaling gifts up about 1,000× helped in one game; 100,000× was worse than Maxmargin.
   - App. E: storing unabstracted strategies for the test games takes 1.1 GB, 4 GB and 35 GB.
 
-## 10. Brown & Sandholm 2018: Libratus (main paper only)
+## 10. Brown & Sandholm 2018: Libratus
 
 - **Game.** Heads-up no-limit, 200bb, ACPC format.
 - **Three modules:**
@@ -389,7 +389,7 @@ This is a research record only. It contains no architecture proposal.
   - vs Baby Tartanian8 (mbb/game, Table 3): blueprint −8 ± 15; with postprocessing 18 ± 21; on-tree nested solving 59 ± 28; full system 63 ± 28.
   - vs top professionals: 120,000 hands over 20 days, **+147 mbb/game**, p = 0.0002.
   - Removing low-probability actions helps against non-adapting bots but makes the strategy more exploitable.
-- **Not covered:** compute, hardware and per-decision time are only in the supplement, which was not obtained. Pluribus (p.5) says Libratus used 100 CPUs live.
+- **Supplement follow-up:** the authors’ AEA copy includes the supplement. In its competition setup and hardware sections, Libratus reports 13 seconds of thinking per hand on average, 50 Bridges nodes per simultaneous game, and roughly 3 million core-hours for its blueprints. The nodes ran 14 active cores each. The reported timing is per hand. The supplement also describes duplicate deals and all-in runout averaging, both useful for offline variance reduction, and explains how it added high-impact off-tree bet sizes. For Imperial, test candidate pot-fraction bins offline and keep the live action model small. [Libratus paper and supplement](https://www.aeaweb.org/conference/2018/preliminary/paper/h9Bs5dth)
 
 **Claim check (#9 + #10).** **Partly accurate.**
 - Nested subgame solving does handle off-tree sizes, and beats action translation by about 10× on exploitability.
@@ -442,7 +442,7 @@ This is a research record only. It contains no architecture proposal.
 | Poki (2002) | Limit, multiplayer | "about one second" (p.17) to "a few seconds" (p.25); ~500 trials | Java |
 | DBBR (2011) | Heads-up limit | Model + best-response recompute "a few seconds" every 50 hands | n/a |
 | DeepStack (2017) | Heads-up no-limit | 3.0 s mean per action | 1 GPU |
-| Libratus (2018) | Heads-up no-limit | Supplement not obtained | 100 CPUs (per Pluribus p.5) |
+| Libratus (2018) | Heads-up no-limit | 13 s per hand on average | 50 Bridges nodes per simultaneous game, 14 active cores per node |
 | Pluribus (2019) | 6-player no-limit | 1–33 s per subgame, ~20 s per hand | 28 cores, ≤128 GB |
 | **Our limit** | **7–8-player no-limit** | **10 ms per decision, 10 s per 1,000 hands** | **1 core, 512 MB, stdlib** |
 
