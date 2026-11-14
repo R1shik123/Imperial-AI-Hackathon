@@ -1,11 +1,11 @@
 """Download every hand your team has played in the AI Poker Bots tournament.
 
-    python fetch_hands.py --token YOUR-DATA-TOKEN
+    python fetch_hands.py
 
 Your data token is on the AI Poker Bots page, under "Your table's data", once you're
-logged in. It reads your own team's results and nothing else; don't share it.
+logged in. Enter it at the prompt, use IMPERIAL_POKER_DATA_TOKEN, or pass --token.
 
-Saves one JSON file per round in hands/, skipping rounds you already have. Each hand
+Saves one JSON file per round in hands/, reusing existing downloads when possible. Each hand
 has every action at your table, the board, every seat's chip result ("results"), your
 own cards, and opponents' cards only when they reached showdown.
 
@@ -17,8 +17,11 @@ Event format (in "events"):
     ["win", seat, amount, hand_name]       chips won (hand_name is null if everyone else folded)
 """
 import argparse
+from getpass import getpass
 import json
 import os
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -37,27 +40,54 @@ def get(site, path, token):
         raise SystemExit("%s: %s" % (e.code, msg or e.reason))
 
 
+def save_round(path, data):
+    """Keep an existing replay intact if a write is interrupted."""
+    temporary = None
+    try:
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as handle:
+            temporary = Path(handle.name)
+            json.dump(data, handle)
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--token", required=True, help="your team's data token from the AI Poker Bots page")
+    ap.add_argument("--token", help="your team's data token from the AI Poker Bots page")
     ap.add_argument("--site", default="https://imperialaihack.com")
-    ap.add_argument("--out", default="hands")
+    ap.add_argument("--out", type=Path, default=Path("hands"))
     a = ap.parse_args()
-    res = get(a.site, "/api/poker/results", a.token)
+    token = (a.token or os.getenv("IMPERIAL_POKER_DATA_TOKEN") or getpass("Team data token: ")).strip()
+    if not token:
+        ap.error("the team data token is empty")
+    res = get(a.site, "/api/poker/results", token)
     rounds = res.get("rounds", [])
-    os.makedirs(a.out, exist_ok=True)
-    new = 0
+    a.out.mkdir(parents=True, exist_ok=True)
+    new = updated = 0
     for rd in rounds:
-        dest = os.path.join(a.out, rd["ref"].replace("/", "_") + ".json")
-        if os.path.exists(dest):
-            continue
-        data = get(a.site, "/api/poker/hands?ref=" + urllib.parse.quote(rd["ref"]), a.token)
+        ref = rd["ref"]
+        dest = a.out / (ref.replace("/", "_") + ".json")
+        existing = dest.is_file()
+        if existing:
+            data = json.loads(dest.read_text(encoding="utf-8-sig"))
+            if data.get("ref") != ref or not isinstance(data.get("hands"), list):
+                raise SystemExit(f"Unexpected replay contents in {dest}")
+            if data.get("round") == rd:
+                continue
+        else:
+            data = get(a.site, "/api/poker/hands?" + urllib.parse.urlencode({"ref": ref}), token)
+            if data.get("ref") != ref or not isinstance(data.get("hands"), list):
+                raise SystemExit(f"Unexpected replay returned for {ref}")
         data["round"] = rd
-        with open(dest, "w") as f:
-            json.dump(data, f)
-        new += 1
-        print("saved", dest, "(%d hands, %+d chips)" % (len(data["hands"]), rd["chips"]))
-    print("%s: %d new round(s); %d in %s/" % (res.get("team", "your team"), new, len(rounds), a.out))
+        save_round(dest, data)
+        if existing:
+            updated += 1
+        else:
+            new += 1
+        print("updated" if existing else "saved", dest, "(%d hands, %+d chips)" % (len(data["hands"]), rd["chips"]))
+    print(f"{new} new rounds, {updated} metadata updates, {len(rounds)} total in {a.out}")
 
 
 if __name__ == "__main__":
