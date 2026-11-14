@@ -30,3 +30,62 @@ Research only, no bot changes. Source notes are below, condensed from full reads
 ### PHH (read fully): TOML-based; NT fields variant, antes, blinds_or_straddles, min_bet, starting_stacks, actions; actions d db/d dh/f/cc/cbr(to)/sm; ?? for unknown cards; players ordered SB..BTN; custom fields "_x"; no payoff field; parser in PokerKit 0.147 ms/hand; dataset 10,088 hands incl. 10,000 Pluribus hands. No converter.
 ### PokerKit paper (read fully): state machine, rule verify; 847 games/s, eval 1.02M/s vs Treys 3.23M (Py3.11). Paper has NO equity/range/stats utilities or PHH; (reader's unverified knowledge: later versions add HandHistory, calculate_equities, Statistics; MIT; Py>=3.11) -> must verify in repo.
 ### Poker Arena 2026 (read fully): 7 LLMs, 1,000 hands, escalating blinds. Stats: VPIP, PFR, AF=(b+r)/c, VPIP by position, fold-to-bet, bet freq; 9 axes (bet-size histogram L1 vs reference, bluff equity<0.35, JSD adaptation, composure after bad beats, mixing=1-modal share, positional Spearman w/ refs UTG .22 HJ .27 CO .33 BTN .45 SB .55 BB .75). Bootstrap over sessions, paired matched-seed tests. Many internal contradictions (ablation labels, Spearman 0.50 vs 0.571, Table 6 vs overall VPIP). No code release. App A: 1,000 hands too small for NL variance.
+
+### Guo, Khuu, Zhu, Rosenthal & Schoenberg 2019, "Distinguishing luck from skill through statistical simulation" (Comm. Stat. Sim. Comp.)
+
+**Read:** in full. Tables 1, 3 and 5 are unreadable in the extracted text, and the figures survive as captions only.
+
+**Definitions (Sec. 3):**
+- Equity = win probability × pot, assuming no future betting.
+- Expected profit = equity − own bets.
+- Luck = the change in expected profit caused by card deals.
+- Skill = the change caused by betting rounds; fold equity counts entirely as skill.
+- Luck + skill = net chips for the hand.
+- Pre-flop blinds:
+  - Big blind: 4mp − 2m.
+  - Small blind: max{4mq − 2m, −m}.
+- Win probability: Monte Carlo with M = 2,000 pre-flop; exact enumeration after the flop.
+
+**Data:** heads-up simulation only. Six toy bots, 20,000 chips, 50/100 blinds, stacks reset every hand. 14 pairings × 3,000 hands.
+
+**Results:**
+- Skill exceeded luck in 26 of 28 cases, and was more than 5× luck in 19 of 28.
+- |ρ(luck, skill)| < 0.25 in 20 of 28.
+- Removing all-in pots reverses some verdicts (Tables 9–10).
+- The paper says skill has a smaller standard error than the chip result, but its own Tables 9 and 10 contradict this.
+- No hands-needed estimate is given.
+
+**Fit for us:** needs every player's cards at every street, so it applies to the **local simulator only**. It has no multiway or side-pot treatment.
+
+### Potter van Loon, van den Assem & van Dolder 2015, "Beyond Chance? The Persistence of Performance in Online Poker" (PLoS ONE e0115479)
+
+**Read:** in full. Table 1 is scrambled. In Table 5 the model assignments are tentative. Supplementary appendix S1 is absent.
+
+**Data:** 456.1M player-hands of no-limit hold'em cash games from 2009–10, big blinds of $0.25, $2 and $10. Results are rake-corrected.
+
+**Metrics:**
+- SPM = bb/100.
+- PRM = BB_i / (s_i·√n_i), the per-player t-statistic.
+
+**Results:**
+- Hand-weighted deciles: the top decile scored +5.1 bb/100 against −5.9 for the bottom.
+- Player-level rank correlation between periods: 0.07–0.15.
+- Regressions: past SPM explains R² 2.2%, past PRM 4.9%.
+  - Tightness (1 − VPIP) explains 1.2% / 3.5% (SPM / PRM).
+  - Aggressiveness explains 0.7% / 2.1%.
+  - Tight and aggressive play predicts better results, but only weakly.
+- Hands needed for the better group to be ahead 75% of the time:
+
+  | Groups compared | PRM | SPM |
+  |---|---|---|
+  | Top vs bottom percentile | 1,471 | 2,139 |
+  | Top vs bottom decile | 6,512 | 7,293 |
+
+- Siler 2010 is cited only for the claims that playing style relates to performance and that style differences shrink at higher stakes. The paper does not test this itself.
+
+**Takeaway for our analysis:**
+- Report PRM (per-hand mean ÷ standard error) alongside bb/100.
+- Compare bot versions with the 75% "horse race" criterion: how often the better version is ahead over a given number of hands.
+- Style statistics such as VPIP and aggression predict results only weakly.
+
+**Estimate for our setting (reader's arithmetic, not from the paper):** our per-hand standard deviation is about twice theirs, so an equal edge would need about 4× as many hands.
