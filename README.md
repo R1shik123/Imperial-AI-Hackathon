@@ -4,10 +4,10 @@
 
 ## Strategy
 
-- **Preflop.** A compact hand-strength table drives opening, isolation, blind defense, and reraising. Position, bet size, other callers, and the aggressor’s observed raise frequency adjust the thresholds.
-- **Postflop.** The bot samples opponent holdings from ranges conditioned on public betting and observed tendencies. An original bitmask evaluator scores five- to seven-card hands. The equity estimate accounts for tied showdowns and informs calls, value bets, and raises.
-- **Adaptation.** The bot tracks each seat’s voluntary preflop entry, raises, postflop aggression, and folds when facing bets. It sizes up against frequent callers with strong hands and mixes a limited number of bluffs against frequent folders. All observations reset at the next table.
-- **Runtime.** Equity sampling has a per-decision budget of about 2 ms, with additional headroom for the tournament’s message handling. Raises are clamped to the legal range provided by the engine.
+- **Preflop.** The policy scores 169 starting-hand classes with opening thresholds for seven and eight seats. It considers position, limpers, reraises, shove size, and opponent raise and fold rates.
+- **Postflop.** Public betting history shapes per-seat ranges. A bitboard evaluator scores card-disjoint joint samples and scans legal heads-up river holdings within the deadline. Showdown equity accounts for ties.
+- **Adaptation.** Per-seat estimates track betting opportunities and shown strength by street. In position on a heads-up river, the bot compares checking with two legal bet sizes under different fold, call and raise assumptions.
+- **Runtime.** The bot uses a soft postflop deadline starting at 2.7 ms and narrows the search when its estimated round time grows. Raises stay within the engine’s legal range.
 
 ## Research and benchmark selection
 
@@ -28,41 +28,15 @@ Results below come from different fields, stack depths, rule sets, and evaluatio
 | ASHE and QuantPlay | ASHE’s authors tested on multiple opponent archetypes. QuantPlay reports **−21.1 ± 9.4 bb/100** against GTO Wizard AI. | Adaptation and exploitation, benchmark sensitivity, and the limits of scripted opponents. [ASHE paper](https://nn.cs.utexas.edu/downloads/papers/xun.aaai18.pdf) · [QuantPlay](https://github.com/aeneassoft/QuantPlay) |
 | MaxSmd’s Poker AI | Author reports **+7.9 ± 26.0 bb/100** vs Slumbot, with the interval crossing zero. | A Rust blueprint and real-time re-solving. The match illustrates the variance introduced by a few large pots. [GitHub](https://github.com/MaxSmd/poker-ai/blob/main/docs/summary.md) |
 
-This implementation uses the official Imperial `Agent` interface and borrows ideas from the research. DecisionHoldem informed range conditioning, the Fullhouse bots informed positional and value-oriented rules plus fast multiway equity, and ASHE informed opponent profiling and diverse test lineups. The bot’s own source, thresholds and evaluator were written for this event.
+The agent uses the official Imperial interface and the compact preflop, opponent modeling, shared sampling and limited lookahead ideas in the [architecture](docs/ARCHITECTURE.md). The published Fullhouse finalist is available as a sparring opponent.
 
 ## Local testing
 
-Download and unzip the [official starter kit](https://imperialaihack.com/imperial-ai-hack-pokerbots-kit.zip), then run these from the repository. Replace `KIT` with the extracted folder path. On Windows use `py -3.12` if `python` points to a different version.
+The repository includes the Imperial starter engine and examples. Run these from the repository using Python 3.12. Set up the Lucas finalist as described in the [training guide](TRAINING.md) before running the mixed field.
 
 ```sh
-python KIT/local_sim.py bot.py --rounds 5 --seed 8319
-python benchmark.py KIT --rounds 8 --seed 37601 --subprocess
-python benchmark.py KIT --rounds 4 --seed 72691 --seats 7 --subprocess
+python bench.py bot.py --field kit --seats 7 --rounds 4 --seed 9694 --jobs 1
+python bench.py bot.py --field mixed --seats 8 --rounds 4 --seed 9795 --jobs 1 --record training-data/mixed-eight
 ```
 
-The official simulator uses unseeded randomness inside its random house bots even when the deal seed is fixed. `benchmark.py` uses seeded scripted opponents and rotates the hero seat. It also checks the ordering and ties of 15,000 five- to seven-card hands against the official evaluator. The subprocess option includes the official 10 ms decision limit and 10 s round bank. Remove it for faster iteration, with elapsed time measured inside the agent’s call.
-
-The three local lineups cover tight value players, selective aggressors, loose players, frequent bluffers, and a calling station. These lineups offer a reproducible stress test. Their scores do not estimate how the bot will fare against the event field.
-
-### Submitted version
-
-The results in this section are for the bot uploaded as v1. The repository now includes a follow-up fix that distinguishes board-only pairs from pairs improved by a hole card, plus a shorter equity sampling deadline to leave more time for the engine's message handling.
-
-Each result is in big blinds per 100 hands. The scripted lineups used eight 1,000-hand rounds per seed. The official house run used five 1,000-hand rounds.
-
-| Opponents | Hands | bb/100 | Timeouts |
-| --- | ---: | ---: | ---: |
-| Official house bots | 5,000 | +506.2 | 1 |
-| Mixed, seed 37601 | 8,000 | +316.9 | 0 |
-| Tight, seed 37601 | 8,000 | −9.7 | 0 |
-| Loose and aggressive, seed 37601 | 8,000 | +491.9 | 0 |
-| Mixed, seed 492763 | 8,000 | +273.2 | 0 |
-| Tight, seed 492763 | 8,000 | −21.5 | 1 |
-| Loose and aggressive, seed 492763 | 8,000 | +521.3 | 0 |
-| Mixed, seven seats, seed 72691 | 4,000 | +257.2 | 0 |
-| Tight, seven seats, seed 72691 | 4,000 | −22.3 | 0 |
-| Loose and aggressive, seven seats, seed 72691 | 4,000 | +478.2 | 0 |
-
-The runs produced zero bot errors and zero exhausted time banks. The longest round used 2.0 seconds of the 10-second allowance in the official simulator. The three tight-lineup samples lost chips, with round-level standard errors of 13.4, 11.3 and 21.7 bb/100 respectively. Single 1,000-hand pot-limit and fixed-limit compatibility runs also completed with zero timeouts, errors or exhausted time banks.
-
-The portal accepted the submission after sandbox validation. In its first live test, Practice 7 on Table B, v1 finished 1,000 hands at **−6.7 bb/100** (−1,335 chips). The portal recorded three missed decisions and showed no other problems. [Imperial Poker Bots](https://imperialaihack.com/pokerbots)
+The runner applies the candidate’s 10 ms decision limit and 10 s round bank. The kit’s random example can vary between repeats. Use the seeded mixed or tight opponents for paired strategy comparisons. [Replay collection and analysis](docs/REPLAY_WORKFLOW.md)

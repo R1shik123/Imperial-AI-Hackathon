@@ -1,6 +1,6 @@
 # Imperial Poker Bots development plan
 
-The objective is to improve chips won per 100 hands at seven- and eight-seat tables. Each hand resets stacks to 100 big blinds. Opponent reads carry across a round, and the uploaded agent has to fit in one Python 3.12 file within the portal’s size and timing limits. Frozen live v3 in `field/v3.py` is the comparison baseline. Record the uploaded version and file hash for each ladder result. [Imperial rules and starter kit](https://imperialaihack.com/pokerbots) · [Architecture and supporting research](docs/ARCHITECTURE.md)
+The objective is to improve chips won per 100 hands at seven- and eight-seat tables. Each hand resets stacks to 100 big blinds. Opponent reads carry across a round, and the uploaded agent has to fit in one Python 3.12 file within the portal’s size and timing limits. Freeze the first build of the new architecture for feature experiments. Record the uploaded version and file hash for each ladder result. [Imperial rules and starter kit](https://imperialaihack.com/pokerbots) · [Architecture and supporting research](docs/ARCHITECTURE.md)
 
 ## 1. Establish a testing architecture
 
@@ -14,7 +14,7 @@ The objective is to improve chips won per 100 hands at seven- and eight-seat tab
 Start with this comparison once there is a candidate file:
 
 ```powershell
-py -3.12 bench.py candidate.py --vs field/v3.py --seats 8 --rounds 24 --seed 1 --jobs 1 --record training-data/candidate-eight
+py -3.12 bench.py candidate.py --vs training-data/frozen.py --field mixed --seats 8 --rounds 24 --seed 1 --jobs 1 --record training-data/candidate-eight
 ```
 
 Treat 24 rounds as an initial screen. Use fresh seeds and a held-out lineup to confirm worthwhile changes. For a promotion decision, look for a meaningful paired improvement, review losses on tight tables, and check operation under the 10 ms decision limit and 10 s bank. Reuse the same baseline and seed manifest across candidate runs. If the uncertainty can still hide a meaningful loss, record the result as inconclusive and keep testing. [ACPC duplicate-deal method](https://onlinelibrary.wiley.com/doi/full/10.1609/aimag.v34i2.2474)
@@ -23,7 +23,7 @@ Treat 24 rounds as an initial screen. Use fresh seeds and a held-out lineup to c
 
 Download completed practice and counted rounds from **Your results → Hands → Download all hands** or use `fetch_hands.py` with the team token. Keep raw histories under the already ignored `hands/` directory. Save round metadata, including bot version and reported missed decisions. [Team results and hand histories](https://imperialaihack.com/pokerbots#team)
 
-Use `analyze_training.py hands` for the first offline report. It reads the portal downloads, local dealer replays and hosted Arena matches. For dealer and portal events it follows blinds, raises, calls, refunds and payouts, and checks chip conservation and visible card uniqueness. Keep round and hand identifiers in follow-up diagnostics. [Practice and counted replay results](docs/LADDER_REPLAYS.md)
+Use `analyze_training.py hands --river-responses` for the official report. It also reads local dealer replays and hosted Arena matches. Use `runout_adjustment.py` on paired local dealer logs with complete dealt cards. Keep round and hand identifiers in follow-up diagnostics. [Replay collection and analysis](docs/REPLAY_WORKFLOW.md)
 
 - **Round report.** Show hands, chips, `bb/100`, missed decisions and bot version. Break results down by position, number of opponents, street and facing-bet size. Flag large pots and recurring spots, such as medium-strength hands calling large late bets. Large losses are a review queue, since even a good decision can lose a stack.
 - **Opponent report.** Show numerators and denominators for opening raises, reraises, calls, and folds facing pressure. Split postflop behavior by street, size and number of players only where observations support it. Use shown hands as conditional evidence, and score a turn action on the turn board even if the hand later improved.
@@ -33,12 +33,12 @@ Use early rounds to design features and later rounds or distinct opponent lineup
 
 ## 3. Bot infrastructure and first strategy changes
 
-Keep `Agent.act()` and `on_hand_end()` as the engine entry points and keep `bot.py` self-contained. Put replay analysis, table generation and benchmarking outside the submitted file. Use the existing feature flags for controlled comparisons or add a temporary switch for each new experiment. Log the bot commit or SHA-256, seed, lineup, seat count, configuration and timing limits offline. For end-to-end testing, load the exact single file that would go to the portal.
+Keep `Agent.act()` and `on_hand_end()` as the engine entry points and keep `bot.py` self-contained. Put replay analysis, table generation and benchmarking outside the submitted file. Change one feature per paired comparison. Log the bot commit or SHA-256, seed, lineup, seat count, configuration and timing limits offline. For end-to-end testing, load the exact single file that would go to the portal.
 
-1. **Test a small adjustment for expensive river calls.** First isolate the new turn/river showdown calibration. Then compare the original rules with a narrowly defined call adjustment for a private pair plus a paired board. Test cheaper calls and stronger private two pair alongside it. Apply the replay evidence to feature selection and use fresh deals for the profit comparison.
-2. **Test a small Bayesian response model.** Start with separate Beta counts for binary events such as fold versus continue, using actual opportunities. For fold/call/raise outcomes, use a Dirichlet count vector when raises materially affect the EV estimate. Shrink a seat’s sparse context toward broader behavior. Compare predictive log loss, Brier score and paired chip results against v3’s pooled statistics. Measure cold starts over the first 100 hands and test time decay independently against style switches. [Bayes’ Bluff](https://arxiv.org/pdf/1207.1411) · [Vexbot](https://doi.org/10.1007/11674399_2)
-3. **Check the weighted sampler separately.** Exact heads-up river enumeration measures the original sampler’s uniform-fallback bias. The two isolated runtime changes tested to date have inconclusive chip results. Work next on a tested zero-sample fallback and compare seat-order effects against an offline joint sampler. Use measured calibration and latency to choose where a cached range is worth building. [Sampler cases and source review](RESEARCH.md#current-sampler-check) · [Reproducible comparison](TRAINING.md#first-results)
-4. **Test one river sizing decision.** Start in position and heads-up after a check. Compare check with two legal bets using shared holdings and a response model with fold, call and raise. Build size-aware response curves from actual opportunities first. Check kept value on many observed high-card and weak-pair hands, so require each bet to improve over its checked-back value. Stress-test against scripted callers, folders and raisers. [Decision model](docs/ARCHITECTURE.md#5-small-expected-value-comparisons) · [Local Best Response](https://arxiv.org/abs/1612.07547)
+1. **Calibrate expensive river calls.** Compare estimated showdown share with outcomes in the new agent’s matched local tests. In full-information logs, score calls and folds with dealt cards, and keep the realized results of actual calls separate. Use exact holdings scans to distinguish sampler noise from the range model.
+2. **Validate the response model.** Test pooled, seat-specific and size-specific predictions using actual opportunities and forecasts made before seeing the response. Track cold starts and style switches. Take improvements in log loss and Brier score into paired chip games before changing bet selection. [Bayes’ Bluff](https://arxiv.org/pdf/1207.1411) · [Vexbot](https://doi.org/10.1007/11674399_2)
+3. **Verify the runtime sampler.** Use exact blocker-aware heads-up river equities and split-pot fixtures as references. Compare the joint importance sampler with larger offline samples on narrow multiway ranges. Check timing and bank usage on both seat sizes when the sampled distribution changes.
+4. **Test the heads-up river sizing rule.** Compare current check/bet decisions with sizing disabled and with controlled opponents that vary how often they call and raise. Evaluate size groups across fresh deals. [Decision model](docs/ARCHITECTURE.md#5-small-expected-value-comparisons) · [Local Best Response](https://arxiv.org/abs/1612.07547)
 
 ## 4. Which tables to use or build
 
@@ -56,9 +56,9 @@ A first preflop experiment with separate seven- and eight-seat positions, 169 cl
 
 | Order | Deliverable | Evidence to check |
 | --- | --- | --- |
-| 1 | Frozen v3 comparison and replay summary | Paired results, strict timing and official replay validation are available. Keep collecting counted v3 results. |
-| 2 | Narrow river calls and showdown calibration | Compare each change separately with v3 and check the expensive-call subgroup on fresh deals. Track both false folds and chips lost on calls. |
-| 3 | Contextual response model and compact range filter | Improve held-out predictions first, then verify impact on chip results and decision latency. Keep exact river fixtures to isolate distribution changes. |
+| 1 | New six-module reference | 7/8-seat starter-kit and competitive sparring, strict timing, replay validation and recorded bot hash. |
+| 2 | River range calibration | Compare new builds on fresh deals and track both false folds and chips gained or lost on calls. |
+| 3 | Response model refinements | Improve held-out predictions and verify impact on chip results and decision latency. |
 | 4 | Heads-up river sizing | Compare check and legal bets against different continuations. Expand to multiway after accounting for each player’s response and pot eligibility. |
 | 5 | Preflop table and release comparison | Pursue the table if position-specific adjustments justify more detail. Verify the exact submission file, ladder misses and longer-round timing. |
 

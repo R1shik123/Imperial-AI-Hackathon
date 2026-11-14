@@ -15,7 +15,7 @@ Get-FileHash training-data/lucas_bot.py -Algorithm SHA256
 Expected SHA-256 `ffa1ac5083482a96b240ce2a3dcff8f329333184f9006231d0c42bbbc877810a`.
 
 ```powershell
-py -3.12 bench.py bot.py --seats 8 --opponent field/fullhouse_lucas.py --rounds 8 --jobs 1 --record training-data/ladder-eight
+py -3.12 bench.py bot.py --field mixed --seats 8 --rounds 8 --jobs 1 --record training-data/ladder-eight
 py -3.12 analyze_training.py training-data/ladder-eight/candidate
 ```
 
@@ -27,7 +27,7 @@ AI Poker Arena offers 7/8-seat built-in opponents. The driver starts seeded, unr
 
 ```powershell
 py -3.12 arena_training.py bot.py --seats 7 --hands 8 --seed 741
-py -3.12 arena_training.py bot.py --vs field/v3.py --seats 8 --hands 8 --seed 742
+py -3.12 arena_training.py bot.py --seats 8 --hands 8 --seed 742
 ```
 
 The hosted driver exports each hero decision, the settled hand summary, and a batch health report. Pass its printed `candidate` or `baseline` log directory to `analyze_training.py` for the same position and decision breakdown as a local run. Long comparisons are faster locally. Use small hosted batches to verify the API, compare responses to a specific policy, or collect hands for review.
@@ -41,15 +41,32 @@ Generated replays and downloaded sparring code live under ignored `training-data
 Open **Your results → Hands → Download all hands** and save the JSON files under the ignored `hands/` directory. `fetch_hands.py` can retrieve them with the team’s read token and add missed-decision counters and bot version.
 
 ```powershell
-py -3.12 analyze_training.py hands --largest-losses 8
+py -3.12 analyze_training.py hands --river-responses --largest-losses 8
 ```
 
 The analyzer also reads local dealer logs and hosted Arena decision logs. Review positions separately when comparing table sizes. [First 13,000 official hands](docs/LADDER_REPLAYS.md)
 
-## First results
+## New architecture benchmark
+
+The first standalone build, SHA-256 `453fdf934c3b…`, completed 16,000 local hands. The published finalist played in the mixed field with the scripted tight, loose, shove and balanced opponents plus the starter-kit tight-aggressive opponent. An extra calling station filled the eighth seat. These scores describe their particular lineups.
+
+| Local field | Seats | Hands | bb/100 ± round SE | Timeouts |
+| --- | ---: | ---: | ---: | ---: |
+| Starter kit | 7 | 4,000 | +237.1 ± 36.2 | 1 |
+| Starter kit | 8 | 4,000 | +418.9 ± 90.5 | 2 |
+| Mixed | 7 | 4,000 | +33.1 ± 17.9 | 0 |
+| Mixed | 8 | 4,000 | +149.8 ± 28.3 | 0 |
+
+The next build (`547baadf2639…`) groups equally valued holdings in the heads-up river sizing model and profiles heads-up river responses separately. In fresh local comparisons against the first standalone build, it gained +0.1 bb/100 at seven seats (eight rounds, SE 4.9), +16.9 at eight seats (eight rounds, SE 14.4), and +1.4 on a tight eight-seat lineup (12 rounds, SE 1.2). The tight lineup included the published finalist, two balanced opponents, two nits and two starter-kit tight-aggressive bots. All 28 candidate rounds had zero errors, illegal actions or bank fallbacks. Two had one timeout each; the most bank used was 1.55 s. The tight-field absolute result was +28.4 bb/100.
+
+A 4,000-hand starter-kit retest of the revised build had no misses. Three 150-hand compatibility games under pot-limit, fixed-limit and no-limit with a raise cap completed without timeouts or errors. The 15 live AI Poker Arena smoke hands across seven and eight seats had zero timeouts, errors or action adjustments. The longest decision in the hosted smoke run was 2.504 ms including local subprocess communication.
+
+Replay metadata records the source hash, lineup and decision budget. Recent local replays include accepted latency percentiles and the first missed-decision contexts. [Replay workflow](docs/REPLAY_WORKFLOW.md)
+
+## Historical experiments
 
 - The hosted driver completed 5 seven-seat and 8 eight-seat smoke hands, then a paired eight-seat smoke run of 2 hands per version. All completed with zero bot errors, timeouts or bank fallbacks. These batches verify the connection and format.
-- The strict subprocess runner timestamps replies on receipt. The current `bot.py` completed 1,000 hands each at seven and eight seats against the starter-kit bots with zero candidate timeouts, errors, illegal actions or exhausted banks. Peak decision latency was 2.075 ms and the largest round bank used was 1.13 s. Hosted candidate timing includes local bot communication. Imperial server scheduling is measured through the portal’s own counters.
+- The strict subprocess runner timestamps replies on receipt. An earlier working copy completed 1,000 hands each at seven and eight seats against the starter-kit bots with zero candidate timeouts, errors, illegal actions or exhausted banks. Peak decision latency was 2.075 ms and the largest round bank used was 1.13 s. Hosted candidate timing includes local bot communication. Imperial server scheduling is measured through the portal’s own counters.
 - The exact river evaluator reproduces the three weighted fixtures in [RESEARCH.md](RESEARCH.md#current-sampler-check) and the four-way tie test. The initial sampler-only edit, `88c6555`, trailed the earlier v2 baseline at seven seats by 21.2 bb/100 (eight matched rounds, SE 11.3) and at eight seats by 8.8 (six matched rounds, SE 10.7). These runs used Lucas and preceded the later v3 strategy update.
 - The combined repository candidate SHA-256 `3e9e3c6c09f6…` exceeded frozen v3 by +5.0 bb/100 at seven seats (SE 5.3) and +15.1 at eight (SE 5.3) in eight new matched rounds per size on a tighter field. The candidate had one timeout at each size. Frozen v3 had one at seven and three at eight. Neither had an error, illegal action or bank fallback. The field used Lucas, v3, v2b, v1, the nit and the kit’s tight-aggressive example, plus v2 at eight seats. Seeds passed to `bench.py` were 8441 and 8471.
 

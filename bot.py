@@ -466,11 +466,17 @@ def raise_to(state, total):
 
 def river_sizing(rows, pot, candidates, profile, deadline):
     """Compare terminal check with bets under two plausible response models."""
-    total = sum(row[2] for row in rows)
-    if total <= 0:
+    masses = {}
+    for share, tier, scale in rows:
+        key = share, tier
+        masses[key] = masses.get(key, 0.0) + scale
+    total = sum(masses.values())
+    if not total:
         return None
-    check = pot * sum(share * scale for share, _, scale in rows) / total
-    mean_tier = sum(tier * scale for _, tier, scale in rows) / total
+    # Only these two features enter the response model. Group equivalent
+    # holdings so every candidate can reuse the same weighted showdown ranks.
+    check = pot * sum(share * scale for (share, _), scale in masses.items()) / total
+    mean_tier = sum(tier * scale for (_, tier), scale in masses.items()) / total
     best_ev, best_bet = check + 0.02 * pot, None
     for wager, can_face_raise in candidates:
         if perf_counter() >= deadline:
@@ -478,9 +484,7 @@ def river_sizing(rows, pot, candidates, profile, deadline):
         fold, reraise = profile.response(3, size_bucket(wager, pot))
         fold += 0.16 * (wager / pot - 0.55)
         total_ev = worst_ev = 0.0
-        for index, (share, tier, scale) in enumerate(rows):
-            if index and index % 48 == 0 and perf_counter() >= deadline:
-                return best_bet
+        for (share, tier), scale in masses.items():
             # Weak holdings fold more and strong holdings raise more. Center the
             # shape at the current range's mean before using observed frequencies.
             fold_here = max(0.04, min(0.95, fold - 0.72 * (tier - mean_tier)))
@@ -525,6 +529,7 @@ class Agent:
         seen = set()
         raised = set()
         late = set()
+        active = len(self.profiles)
         line = BettingLine(len(self.profiles))
         for event in summary['history']:
             seat, action = event['seat'], event['action']
@@ -544,10 +549,11 @@ class Agent:
                 if due:
                     move = 0 if action == 'fold' else 1 if action == 'call' else 2
                     profile.responses[street][move] += 1
-                    if street == 3 and prior_raises == 1:
+                    if street == 3 and prior_raises == 1 and active == 2:
                         profile.river_response[size][move] += 1
                 if street >= 2 and action == 'raise':
                     late.add((seat, street))
+            active -= action == 'fold'
         for seat in seen:
             self.profiles[seat].hands += 1
             self.profiles[seat].raises += seat in raised
@@ -606,7 +612,7 @@ class Agent:
         if river and len(opponents) == 1:
             sizing = not call and position and can_raise
             rows = river_range(hole, board, ranges[0], self.equity_rng,
-                               min(deadline - (0.00085 if sizing else 0.00008), perf_counter() + 0.00175))
+                               min(deadline - (0.00040 if sizing else 0.00008), perf_counter() + 0.00175))
             total = sum(row[2] for row in rows)
             equity = sum(row[0] * row[2] for row in rows) / total if total else 0.5
         else:

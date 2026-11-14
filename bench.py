@@ -19,6 +19,13 @@ from engine import FixedHandsTable  # noqa: E402
 from engine.players import SubprocessPlayer  # noqa: E402
 
 FIELDS = {
+    "kit": ["examples/tight_aggressive.py", "examples/starter_bot.py", "examples/calling_station.py",
+            "examples/random_bot.py", "examples/tight_aggressive.py", "examples/starter_bot.py",
+            "examples/calling_station.py"],
+    "mixed": ["field/fullhouse_lucas.py", "field/nit.py", "field/lag.py", "field/shover.py", "field/balanced.py",
+              "examples/tight_aggressive.py", "examples/calling_station.py"],
+    "tight": ["field/fullhouse_lucas.py", "field/nit.py", "field/balanced.py", "examples/tight_aggressive.py",
+              "field/nit.py", "field/balanced.py", "examples/tight_aggressive.py"],
     # Copies of real opponents' stats (softer than the real ladder).
     "soft": ["field/joca.py", "field/shover.py", "field/lag.py", "field/nit.py",
              "field/station.py", "field/v1.py", "examples/tight_aggressive.py"],
@@ -31,12 +38,31 @@ FIELDS = {
 class CandidatePlayer(SubprocessPlayer):
     """Expose actions the engine would otherwise silently normalize."""
 
-    illegal_actions = 0
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.illegal_actions = 0
+        self.accepted_ms = []
+        self.failures = []
 
     def act(self, state):
+        elapsed = self.stats.total_ms
+        late, failed, exhausted = self.stats.timeouts, self.stats.errors, self.stats.bank_out
         reply = super().act(state)
+        elapsed = self.stats.total_ms - elapsed
         if reply is None:
+            if self.stats.timeouts > late:
+                reason = 'timeout'
+            elif self.stats.errors > failed:
+                reason = 'error'
+            elif self.stats.bank_out > exhausted:
+                reason = 'bank'
+            else:
+                reason = 'no reply'
+            if len(self.failures) < 12:
+                self.failures.append({'hand': state['hand_number'], 'street': state['street'],
+                                      'action_count': len(state['history']), 'reason': reason})
             return None
+        self.accepted_ms.append(elapsed)
         action = reply['action']
         if action in ('all_in', 'allin'):
             return reply
@@ -53,6 +79,7 @@ def one(args):
     rng = random.Random(seed)
     seats = [("CANDIDATE", cand)] + [(f"{i}:{Path(p).stem}", p) for i, p in enumerate(opponents)]
     rng.shuffle(seats)
+    bot_hash = sha256(Path(cand).read_bytes()).hexdigest() if record is not None else None
     players = [CandidatePlayer(p, timeout_ms=timeout, bank_ms=10000) if label == 'CANDIDATE'
                else SubprocessPlayer(p, timeout_ms=opponent_timeout) for label, p in seats]
     try:
@@ -69,12 +96,24 @@ def one(args):
         st = players[i].stats
         out[name] = {**st.as_dict(), 'chips': res['chips'][i], 'hands': res['hands'], 'ms': st.total_ms,
                      'illegal': getattr(players[i], 'illegal_actions', 0)}
+    candidate_seat = next(i for i, (name, _) in enumerate(seats) if name == 'CANDIDATE')
+    candidate = players[candidate_seat]
+    latencies = sorted(candidate.accepted_ms)
+    if latencies:
+        out['CANDIDATE']['accepted_percentiles_ms'] = {
+            f'p{p}': round(latencies[(len(latencies) * p + 99) // 100 - 1], 3)
+            for p in (50, 95, 99, 100)
+        }
     if record is not None:
         path = Path(record) / f'{seed}.json'
         path.parent.mkdir(parents=True, exist_ok=True)
-        candidate_seat = next(i for i, (name, _) in enumerate(seats) if name == 'CANDIDATE')
         path.write_text(json.dumps({'seat': candidate_seat, 'players': [label for label, _ in seats],
-                                    'bot_sha256': sha256(Path(cand).read_bytes()).hexdigest(),
+                                    'bot_sha256': bot_hash, 'opponent_timeout_ms': opponent_timeout,
+                                    'decision_limit_ms': timeout, 'round_bank_ms': 10000,
+                                    'python': sys.version.split()[0],
+                                    'opponent_sha256': {label: sha256(Path(file).read_bytes()).hexdigest()
+                                                        for label, file in seats if label != 'CANDIDATE'},
+                                    'first_failures': candidate.failures,
                                     'seed': seed, 'round': out, 'hands': res['log']}), encoding='utf-8')
     return out
 
@@ -108,7 +147,7 @@ def main():
     ap.add_argument('--opponent', action='append', default=[], help='bot file to seat, repeatable')
     ap.add_argument('--opponent-timeout', type=float, default=2000, help='opponent decision limit in ms, with no round bank')
     ap.add_argument('--record', type=Path, help='directory for complete local replays and round diagnostics')
-    ap.add_argument("--field", choices=sorted(FIELDS), default="soft",
+    ap.add_argument("--field", choices=sorted(FIELDS), default="kit",
                     help="bundled opponents that fill seats not set with --opponent")
     ap.add_argument("--vs", help="second bot: report the paired per-round difference")
     a = ap.parse_args()
