@@ -50,6 +50,14 @@ Two independent pilots discounted weaker holdings against large heads-up flop or
 
 The next pilot follows the scout finding on repeated large bets from one opponent. It uses the live `BettingLine`’s pot accounting, applies the new margin heads-up on the turn and river, and gradually shrinks by opponent and street with a 30% weak-showdown prior. Weak showdowns are a proxy for bluff evidence, with selection bias. The pilot takes the larger of the existing river surcharge and the new margin. Its scope excludes multiway lines, where hand-level chip attribution is weaker, and it measures results against the current first-party bot using mixed, tight and bluffing lineups. [Scout proposal](SCOUT_CYCLE_1.md) · [Candidate builder](../research_modules/build_bigline_candidate.py)
 
+| Seven- or eight-seat field | Paired hands | Repeated-bet margin vs v5 | Runout-adjusted difference |
+| --- | ---: | ---: | ---: |
+| Tight seven | 12,000 | +2.9 ± 2.5 bb/100 | +2.9 ± 2.5 |
+| Mixed seven | 12,000 | −1.4 ± 3.6 bb/100 | −1.7 ± 3.6 |
+| Mixed eight with a bluff shover | 10,000 | −0.8 ± 4.4 bb/100 | −0.8 ± 4.3 |
+
+All 34,000 candidate hands completed without timeouts, illegal actions, errors or exhausted banks. A matched synthetic sequence verified that the change can fold weak value against successive large bets and preserve calls against a seat with high observed weakness. The size-and-tier trigger identified 412 official decision opportunities across rounds 13–30, including 240 calls. That count measures applicability before the equity margin test. The paired results do not establish a gain. The candidate remains local while the live bot keeps the existing margin.
+
 ## Historical practice and opening rounds
 
 This sample covers team practice rounds 7–17 and counted Saturday rounds 1–2 on 14 November 2026. It contains 13,000 hands and covers different opponent lineups and versions. One v1 practice round had six seats. The portal reports missed decisions for a whole round. A replay describes the actions that were played and does not identify which actions were dealer fallbacks.

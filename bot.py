@@ -631,7 +631,9 @@ class Agent:
             minimum = state['min_raise_to'] - bets[seat]
             if effective >= minimum:
                 wagers = sorted({min(effective, max(minimum, round(frac * pot))) for frac in (0.37, 0.77)})
-                candidates = [(wager, wager < stacks[seat] and wager < stacks[opponents[0]])
+                cap = state.get('raise_cap')
+                can_reraise = not cap or state['raises_this_street'] + 1 < cap
+                candidates = [(wager, can_reraise and wager < stacks[seat] and wager < stacks[opponents[0]])
                               for wager in wagers]
                 wager = river_sizing(rows, pot, candidates, self.profiles[opponents[0]], deadline)
                 if wager is not None:

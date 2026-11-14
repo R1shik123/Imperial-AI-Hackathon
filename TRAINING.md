@@ -77,6 +77,8 @@ Imperial accepted the 28.2 KB file with SHA-256 prefix `547baadf2639` and report
 
 A local eight-seat endurance check also completed 5,000 hands against the starter-kit examples with zero timeouts, errors or bank fallbacks, using 6.2 s of a 10 s bank. Those are locally chosen time limits for the check.
 
+The first recurring correctness audit found a river response branch that priced in an opponent raise even when the hero’s opening bet used the last allowed raise. The regression now checks cap 1, cap 2 and uncapped states. The fix was verified on 1,800 hands at cap 1, 1,000 uncapped hands, and 400 each at fixed and capped pot limit. A separate strict 800-hand smoke had one timeout, while the timed rerun and the other modes completed without misses. The uncapped live ladder does not exercise the changed branch. [Replay and testing workflow](docs/REPLAY_WORKFLOW.md)
+
 ## Historical experiments
 
 - The hosted driver completed 5 seven-seat and 8 eight-seat smoke hands, then a paired eight-seat smoke run of 2 hands per version. All completed with zero bot errors, timeouts or bank fallbacks. These batches verify the connection and format.

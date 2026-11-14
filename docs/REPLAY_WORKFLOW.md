@@ -32,6 +32,8 @@ Sparring reads `candidate-path.txt` at the start of each game and plays the bot 
 
 The five-minute Codex routine reads new reports and keeps its work in `training-data/review/master-notes.md`. It can build a candidate and update `candidate-path.txt` for ongoing sparring. Controlled paired runs still freeze both files for the whole comparison. Record the hash, seeds, lineups and result before promoting a revision.
 
+The separate 30-minute correctness audit checks game rules, timing, replay reconciliation, queue recovery and source hashes. It records the outcome in `training-data/review/bug-audit.md`. A clean audit ends after verification. A confirmed defect gets a focused regression before changes go to the live file.
+
 ## Official Imperial rounds
 
 Copy the team data token from **Your table’s data** and enter it at the downloader’s private prompt. The downloader saves new hands and adds the results metadata to existing browser downloads with the same round reference. Raw histories and credentials stay local. [Imperial Poker Bots](https://imperialaihack.com/pokerbots#team)
