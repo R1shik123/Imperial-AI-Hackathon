@@ -11,7 +11,7 @@
 
 ## Research and benchmark selection
 
-See the [development plan](PLAN.md) for testing, replay analysis and strategy work, and [RESEARCH.md](RESEARCH.md) for the paper review.
+See the [development plan](PLAN.md) for strategy work, the [training guide](TRAINING.md) for sparring and replay analysis, and [RESEARCH.md](RESEARCH.md) for the paper review.
 
 Results below come from different fields, stack depths, rule sets, and evaluation protocols. The heads-up results use Slumbot as a reference, with uncertainty reported where available. The Fullhouse placings represent multiplayer tournament results. These numbers have no common ranking with the Imperial field.
 
