@@ -1,7 +1,13 @@
 """A range-based no-limit Hold'em agent for Imperial AI Hack's Poker Bots track."""
 
+import gc
 from random import Random
 from time import perf_counter
+
+# Garbage collection pauses can blow the 10 ms limit; collect between hands instead.
+gc.disable()
+
+F_SD, F_SIZE, F_STEAL, F_VALUE = 1, 1, 1, 1
 
 
 RANKS = '23456789TJQKA'
@@ -114,6 +120,10 @@ class Profile:
         self.folded = 0
         self.post_actions = 0
         self.post_raises = 0
+        self.pf_faced = 0
+        self.pf_folded = 0
+        self.shows = 0
+        self.weak_shows = 0
 
     @property
     def loose(self):
@@ -131,6 +141,24 @@ class Profile:
     def aggression(self):
         return (self.post_raises + 4) / (self.post_actions + 22)
 
+    @property
+    def pf_folds(self):
+        """How often this seat folds when facing a preflop raise."""
+        return (self.pf_folded + 5) / (self.pf_faced + 8)
+
+    @property
+    def bluffy(self):
+        """Share of turn/river aggression that turned out weak at showdown."""
+        return (self.weak_shows + 1.5) / (self.shows + 6)
+
+    @property
+    def value_weight(self):
+        """How much to trust this seat's bets as strength (Poki-style reweighting)."""
+        old = max(0.15, 1.40 - 3.0 * self.aggression)
+        shown = max(0.25, min(1.5, 1.6 - 2.4 * self.bluffy))
+        w = 6 / (6 + self.shows) if F_SD else 1.0
+        return w * old + (1 - w) * shown
+
 
 def raise_to(state, target):
     return {'action': 'raise', 'amount': round(max(state['min_raise_to'],
@@ -145,8 +173,23 @@ def action_ranges(state, opponents, profiles):
     pre = [0.] * count
     post = [0.] * count
     current = bb
+    pot = 0
+    street_bets = [0] * count
+    last_street = 'preflop'
     for event in state['history']:
         seat, action = event['seat'], event['action']
+        if event['street'] != last_street:
+            last_street = event['street']
+            street_bets = [0] * count
+        added = 0
+        if action in ('raise', 'small_blind', 'big_blind'):
+            added = event['amount'] - street_bets[seat]
+            street_bets[seat] = event['amount']
+        elif action == 'call':
+            added = event['amount']
+            street_bets[seat] += added
+        pot_before = pot
+        pot += added
         if event['street'] == 'preflop':
             if action == 'raise':
                 current = event['amount']
@@ -155,7 +198,9 @@ def action_ranges(state, opponents, profiles):
             elif action == 'call':
                 pre[seat] = max(pre[seat], min(65, 19 + current / bb * 2.7))
         elif action == 'raise':
-            post[seat] += 0.68 if event['street'] == street else 0.34
+            # Bigger bets relative to the pot mean stronger ranges.
+            size = 0.7 + 0.6 * min(1.6, added / max(bb, pot_before)) if F_SIZE else 1.0
+            post[seat] += (0.68 if event['street'] == street else 0.34) * size
         elif action == 'call':
             post[seat] += 0.24 if event['street'] == street else 0.13
 
@@ -163,7 +208,7 @@ def action_ranges(state, opponents, profiles):
     for seat in opponents:
         model = profiles[seat]
         cutoff = max(0, pre[seat] - 78 * (model.loose - 0.25) - 54 * (model.raises - 0.14))
-        bias = min(2.4, post[seat]) * max(0.15, 1.40 - 3.0 * model.aggression)
+        bias = min(2.6, post[seat]) * model.value_weight
         result.append((cutoff, bias))
     return result
 
@@ -193,7 +238,7 @@ def current_quality(value, board_rank, board_pairs):
     return (0.06, 0.40, 0.72, 0.94, 1.06, 1.15, 1.24, 1.30, 1.34)[category]
 
 
-def estimate_equity(hole, board, ranges, rng):
+def estimate_equity(hole, board, ranges, rng, started=None):
     """Sample joint ranges without replacement, including split-pot equity."""
     known = hole + board
     available = [card for card in DECK if card not in known]
@@ -205,7 +250,8 @@ def estimate_equity(hole, board, ranges, rng):
     river_rank = hand_rank(board_bits | hole_bits) if complete == 0 else 0
     opponents = len(ranges)
     trials = 105 if opponents <= 2 else 76
-    deadline = perf_counter() + 0.0015
+    now = perf_counter()
+    deadline = min(now + 0.0015, (started or now) + 0.0030)
     equity = 0.0
     ahead = 0.0
     take = rng.sample
@@ -244,7 +290,7 @@ def estimate_equity(hole, board, ranges, rng):
         else:
             equity += 1 / ties
             ahead += ties == 1
-        if run >= 11 and run % 4 == 3 and perf_counter() >= deadline:
+        if run >= 5 and perf_counter() >= deadline:
             break
     return equity / (run + 1), ahead / (run + 1)
 
@@ -263,6 +309,8 @@ class Agent:
         current = 0
         street = None
         bets = [0] * len(self.profiles)
+        late_aggr = set()
+        pf_raised = False
         for event in summary['history']:
             seat, action = event['seat'], event['action']
             profile = self.profiles[seat]
@@ -271,7 +319,14 @@ class Agent:
                 current = 0
                 bets = [0] * len(self.profiles)
             amount = event['amount']
+            if street in ('turn', 'river') and action == 'raise':
+                late_aggr.add(seat)
             if street == 'preflop':
+                if pf_raised and action in ('fold', 'call', 'raise') and current > bets[seat]:
+                    profile.pf_faced += 1
+                    profile.pf_folded += action == 'fold'
+                if action == 'raise':
+                    pf_raised = True
                 seen.add(seat)
                 if action in ('call', 'raise'):
                     entered.add(seat)
@@ -293,8 +348,28 @@ class Agent:
             profile.hands += 1
             profile.entered += seat in entered
             profile.raised += seat in raised
+        board = [CARDS[c] for c in summary.get('board') or []]
+        if len(board) == 5 and late_aggr:
+            board_bits = card_bits(board)
+            board_rank = hand_rank(board_bits)
+            top = max(c % 13 for c in board) + 1
+            for key, cards in (summary.get('shown') or {}).items():
+                seat = int(key)
+                if seat not in late_aggr or seat >= len(self.profiles) or not cards:
+                    continue
+                value = hand_rank(board_bits | card_bits([CARDS[c] for c in cards]))
+                category = value >> 20
+                weak = value <= board_rank or category == 0 or (
+                    category == 1 and (value >> 16 & 15) < top)
+                profile = self.profiles[seat]
+                profile.shows += 1
+                profile.weak_shows += weak
+        self.hands_seen = getattr(self, 'hands_seen', 0) + 1
+        if self.hands_seen % 25 == 0:
+            gc.collect()
 
     def act(self, state):
+        self.started = perf_counter()
         seat = state['seat']
         stacks = state['stacks']
         if len(self.profiles) != len(stacks):
@@ -326,6 +401,14 @@ class Agent:
                 opening = 48
             if limpers:
                 opening += 4 + 2 * min(limpers, 4)
+            elif F_STEAL and call and len(stacks) > 2:
+                behind = [(seat + k) % len(stacks) for k in range(1, len(stacks))]
+                behind = [i for i in behind if not state['folded'][i] and bets[i] < bb * 2
+                          and preflop_slot(i, state['button'], len(stacks)) > slot]
+                steal = 1.0
+                for i in behind:
+                    steal *= self.profiles[i].pf_folds
+                opening -= max(0, min(14, 40 * (steal - 0.35)))
             if can_raise and score >= opening:
                 size = (2.6 + 0.85 * limpers + 0.35 * (left <= 1)) * bb
                 return raise_to(state, size)
@@ -350,7 +433,8 @@ class Agent:
                 return FOLD
             contenders = [i for i in opponents if bets[i] >= current or i == aggressor]
             if callers > 1 or not pocket or high < 11:
-                equity, _ = estimate_equity(hole, [], action_ranges(state, contenders, self.profiles), self.rng)
+                equity, _ = estimate_equity(hole, [], action_ranges(state, contenders, self.profiles),
+                                            self.rng, self.started)
                 if equity < call / (state['pot'] + call) + (0.04 if price < 60 else 0.015):
                     return FOLD
             if can_raise and pocket and high >= 11 and price <= 65:
@@ -389,7 +473,7 @@ class Agent:
             return CHECK
         river = len(board) == 5
         ranks = action_ranges(state, opponents, self.profiles)
-        equity, wins = estimate_equity(hole, board, ranks, self.rng)
+        equity, wins = estimate_equity(hole, board, ranks, self.rng, self.started)
         score = hand_rank(card_bits(hole + board))
         category = score >> 20
         board_score = hand_rank(card_bits(board)) if river else -1
@@ -413,9 +497,15 @@ class Agent:
         if call:
             aggressor = next((a['seat'] for a in reversed(state['history'])
                               if a['street'] == state['street'] and a['action'] == 'raise'), None)
-            aggression = self.profiles[aggressor].aggression if aggressor is not None else 0.18
+            model = self.profiles[aggressor] if aggressor is not None else None
+            aggression = model.aggression if model else 0.18
+            bluffy = model.bluffy if model else 0.25
             margin = (0.015 if river else 0.055) + (0.022 if count > 1 else 0)
-            margin += 0.05 * (not position and not river) - min(0.055, max(0., aggression - 0.20) * 0.3)
+            margin += 0.05 * (not position and not river)
+            if F_SD:
+                margin -= max(-0.04, min(0.055, (bluffy - 0.25) * 0.25))
+            else:
+                margin -= min(0.055, max(0., aggression - 0.20) * 0.3)
             if call == stacks[seat] or not live:
                 margin = 0.018
             if not own_strength and call >= 0.45 * pot and aggression < 0.33:
@@ -447,6 +537,8 @@ class Agent:
                 size += 0.10
             if wins > 0.85 and category >= 3:
                 size = 0.92 if fold_rate < 0.51 else 0.72
+            if F_VALUE and fold_rate < 0.34 and category >= 2:
+                size += 0.15
             target = bets[seat] + size * pot
             if wins > 0.85 and state['max_raise_to'] - target < pot * 0.48:
                 target = state['max_raise_to']

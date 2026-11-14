@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
-
+.env
+*token*
+hands/
+*.jsonl
+.DS_Store
