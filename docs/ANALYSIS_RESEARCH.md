@@ -1,0 +1,32 @@
+# Game-analysis research (in progress)
+
+Research only, no bot changes. Source notes are below, condensed from full reads of each paper. Every paper here was read in full, except where marked.
+
+**Pending (the readers were stopped when the usage limit was hit):**
+- AIVAT (arXiv 1612.06915 and the AAAI-18 version), and the 2006 optimal unbiased estimators paper. The PDFs are downloaded but the review is not written.
+- Luck vs skill (Comm. Stat. 2019, DOI 10.1080/03610918.2019.1698746), and Potter van Loon et al., PLOS ONE 2015.
+
+**Not obtainable:**
+- MIVAT (White & Bowling, IJCAI 2009)
+- Ponsen et al., AAAI 2008
+- Xu thesis, UCLA 2024
+- Siler 2010 (paywalled)
+
+**Unverified:** the reader recalled that newer PokerKit versions include equity and statistics helpers (`calculate_equities`, `Statistics`, `HandHistory`). Check this against the repository before relying on it.
+
+**Our live log format (checked):**
+- Each hand has these keys: `n`, `button`, `sb`, `bb`, `start_stacks`, `hole`, `showdown`, `board`, `events`, `results`, `result`.
+- `hole` holds our cards plus every hand shown at showdown.
+- `events` are `post`, `act`, `board`, `refund` and `win`.
+
+**Evaluator timing:** 200 calls to `hand_rank` take a median of 0.31 ms on this Mac (Python 3.11), and 1,000 calls take 1.54 ms.
+
+### Kan MSc 2007 (read fully): DIVAT detail. HU limit only. Baseline bet-for-value policy (fold if strength < bet/(pot+bet)+offset; offsets pre 0, flop .075, turn .10, river 0; Pell thresholds .58/.825/.93/.965). AIE fast but biased; ROE unbiased (V(h)=E[V(hc)|h]). DIVAT diff = ROE(actual)-ROE(baseline) per street. Unbiased for ANY consistent baseline. Variance factors 2.4-7.4x (table). Duplicate+DIVAT ~16x vs one-sided bankroll (Fig 4.7). Per-street breakdown found leaks (thecount preflop over-folding; Hyperborean A/B: trickiness filter +0.04 sb/g on turn+river, preflop unchanged = control). Multiplayer proposal: per-ACTION equity deltas -> i-affects-j crosstable (Table 6.1). NL proposal: bet set {1/2P,P,2P,all-in}. Needs all hole cards; runtime hybrid (DIVAT on showdown hands, money otherwise) unproven/biased. Baseline must not be our own bot. Limitations: slowplays penalised immediately; streets not independent.
+### DIVAT ICGA 2006 (read fully, tables checked on renders): unit = betting round; DIVAT_round = actual net equity - baseline net equity from same start state; zero-sum. Table 1 thresholds (pre/flop/turn Make .58/.825/.93/.965, river .64/.85/.94/.97; fold offsets 0/.075/.10/0). Needs complete-knowledge log (fn30 p.18); runtime DIVAT = unspecified. SD table: AC vs AR 6.856->2.93 (5.5x); PsOpti4 self 4.691->1.863 (6.34x); Ps4 vs Ps6 4.75->1.93 (6.05x), duplicate DIVAT 1.178 (16.25x vs one-sided money); thecount 5.756->2.109 (7.45x); Vexbot 5.611->2.696 (4.33x). Games for 95% on +0.112 sb/g: money 7,260; DIVAT 1,200; dup money 870; dup DIVAT 450 (p.18). Smoothing over 5 parameter sets (p.12). Robustness: turn offset .05/.10/.15 -> .0105/.0109/.0134. Leak finding by round: thecount preflop -0.08 (16% preflop folds); Vexbot flop -0.032/river +0.070. NL "fairly straightforward", multiplayer future. Validation = flat line in zero-EV self-play.
+### IS ICML08 (read fully): N-player framework; experiments HU limit, 1M hands. Estimators: Basic IS, Early Folds, All Cards (re-score line under all our holdings; opponents can't condition on our cards), + control variate (DIVAT/BC-DIVAT). Thm1 unbiased if logging strategy full support. On-policy RMSE/1000 hands: Basic 161, DIVAT 61, AC+EF+BC-DIVAT 56 (~8x fewer hands). Off-policy CFR8 from S2298: Basic bias 200±122 RMSE 1988; AC+EF+BC-DIVAT 2±12 RMSE 80. Partial info: DIVAT variants biased (81-244); AC ok (bias n.s.). Pitfalls: needs our action probs for every holding; deterministic/argmax bots break Basic IS; bet-size overlap; opponents must not adapt.
+### LBR 2017 (read fully): HU NL 200bb. Range tracking via exact Bayes on opponent's full strategy; call-down assumption; U(bet)=fp*pot+(1-fp)[wp(pot+a)-(1-wp)(asked+a)]. Bet sets fc/fcpa/56 sizes 0.05*1.15^k. Results: ACPC bots >3180 mBB/h exploitable (>4x always-fold 750); always-call 49.0 BB/h vs ~50 BR. Full Cards bot: LBR -536 (fcpa), 2403 with 56 bets hard translation. Rounds 3-4 only stronger. Needs opponent's exact strategy; lower bound only; doesn't predict H2H (Act1 least exploitable but lost to Slumbot). 1000 hands <30 min (fc) to 8 h (56 bets).
+### Response functions AAAI14 (read fully): exploitability incomplete; ladder of responders v_f; CFR-f; Leduc only, plots only; exploitability-ranking correlation 0.15/0.30 (Waugh 2009 cited).
+### GTO Wizard Benchmark (read fully): HUNL 200bb only, 5,000 hands/agent, AIVAT server-side (black box), "threefold SD reduction ~10x fewer hands". Metrics: raw bb/100, AIVAT score, All Hands Chips, Chance Correction, Action Correction, AIVAT SD; rank by 95% CI lower bound. Raw vs AIVAT sign flips at 5,000 hands (GPT-5.4 XH +29.05 raw vs -17.84 AIVAT). Table 2 "±" mostly 1.96x SD (CI) despite caption. No multiplayer; agent/AIVAT code not released.
+### PHH (read fully): TOML-based; NT fields variant, antes, blinds_or_straddles, min_bet, starting_stacks, actions; actions d db/d dh/f/cc/cbr(to)/sm; ?? for unknown cards; players ordered SB..BTN; custom fields "_x"; no payoff field; parser in PokerKit 0.147 ms/hand; dataset 10,088 hands incl. 10,000 Pluribus hands. No converter.
+### PokerKit paper (read fully): state machine, rule verify; 847 games/s, eval 1.02M/s vs Treys 3.23M (Py3.11). Paper has NO equity/range/stats utilities or PHH; (reader's unverified knowledge: later versions add HandHistory, calculate_equities, Statistics; MIT; Py>=3.11) -> must verify in repo.
+### Poker Arena 2026 (read fully): 7 LLMs, 1,000 hands, escalating blinds. Stats: VPIP, PFR, AF=(b+r)/c, VPIP by position, fold-to-bet, bet freq; 9 axes (bet-size histogram L1 vs reference, bluff equity<0.35, JSD adaptation, composure after bad beats, mixing=1-modal share, positional Spearman w/ refs UTG .22 HJ .27 CO .33 BTN .45 SB .55 BB .75). Bootstrap over sessions, paired matched-seed tests. Many internal contradictions (ablation labels, Spearman 0.50 vs 0.571, Table 6 vs overall VPIP). No code release. App A: 1,000 hands too small for NL variance.
