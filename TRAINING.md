@@ -63,6 +63,12 @@ A 4,000-hand starter-kit retest of the revised build had no misses. Three 150-ha
 
 Replay metadata records the source hash, lineup and decision budget. Recent local replays include accepted latency percentiles and the first missed-decision contexts. [Replay workflow](docs/REPLAY_WORKFLOW.md)
 
+## Live validation
+
+Imperial accepted the 28.2 KB file with SHA-256 prefix `547baadf2639` and reported it loaded in the sandbox. The first counted result for this build was Saturday round 13, table C, version v4. It won 5,806 chips over 1,000 seven-seat hands (+29.0 bb/100), with zero missed decisions and no reported problems. The downloaded replay reconciles to the same result. This is a single independent round. [Imperial ladder](https://imperialaihack.com/pokerbots)
+
+A local eight-seat endurance check also completed 5,000 hands against the starter-kit examples with zero timeouts, errors or bank fallbacks, using 6.2 s of a 10 s bank. Those are locally chosen time limits for the check.
+
 ## Historical experiments
 
 - The hosted driver completed 5 seven-seat and 8 eight-seat smoke hands, then a paired eight-seat smoke run of 2 hands per version. All completed with zero bot errors, timeouts or bank fallbacks. These batches verify the connection and format.
