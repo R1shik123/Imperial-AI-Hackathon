@@ -60,3 +60,5 @@ Each result is in big blinds per 100 hands. The scripted lineups used eight 1,00
 | Loose and aggressive, seven seats, seed 72691 | 4,000 | +478.2 | 0 |
 
 The runs produced zero bot errors and zero exhausted time banks. The longest round used 2.0 seconds of the 10-second allowance in the official simulator. The three tight-lineup samples lost chips, with round-level standard errors of 13.4, 11.3 and 21.7 bb/100 respectively. Single 1,000-hand pot-limit and fixed-limit compatibility runs also completed with zero timeouts, errors or exhausted time banks.
+
+The portal accepted the submission after sandbox validation. In its first live test, Practice 7 on Table B, v1 finished 1,000 hands at **−6.7 bb/100** (−1,335 chips). The portal recorded three missed decisions and showed no other problems. [Imperial Poker Bots](https://imperialaihack.com/pokerbots)
