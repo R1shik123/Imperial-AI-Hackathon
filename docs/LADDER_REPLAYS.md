@@ -1,6 +1,6 @@
 # Imperial ladder replay findings
 
-## Current architecture, Saturday rounds 13–35
+## Current architecture, Saturday rounds 13–36
 
 The first-party v4 build (`547baadf2639`) played rounds 13–21. The v5 build (`ce420ff4555f`) fixed position indexing at six seats and first played round 22. Its first nine rounds were all seven-seat tables, where the position thresholds are identical to v4. The lineups and deals vary between rounds. [Imperial results](https://imperialaihack.com/pokerbots#team)
 
@@ -21,7 +21,8 @@ The first-party v4 build (`547baadf2639`) played rounds 13–21. The v5 build (`
 | 33 | v5 | 8 | −8,212 | −41.1 | 0 |
 | 34 | v5 | 8 | −2,829 | −14.1 | 0 |
 | 35 | v5 | 8 | −682 | −3.4 | 0 |
-| 22–35 total | v5 | 6–8 | −43,083 | −15.4 | 1 |
+| 36 | v5 | 8 | −7,043 | −35.2 | 0 |
+| 22–36 total | v5 | 6–8 | −50,126 | −16.7 | 1 |
 
 ### What drove the losses
 
@@ -30,9 +31,9 @@ The first-party v4 build (`547baadf2639`) played rounds 13–21. The v5 build (`
 - **The issue extends beyond the river.** Round 25 hand 58 called 57.4 BB on the turn with kings against a made straight on a connected board. The share against the revealed hand was about 5% at a 29% price. In round 27 hand 118, the bot called twice for 69.2 BB total with tens on an ace-high board before making a river call that cost 22.4 BB at an 11% price. Hand 150 called 96.75 BB on the turn at a 48% price with 16% share against the revealed hand. Round 27 also won three pots of at least 109.5 BB with preflop premiums. It was the only v5 round in the sample with a timeout.
 - **Bounds on the findings.** Terminal river calls at prices above 30% lost 10,987 chips across 36 calls in v4 and 698 chips across 19 calls in v5. Cheaper v5 calls gained 6,837 chips across 87. The recorded hands were selected by our policy and a few large pots move these totals substantially. Prioritize the range model for specific lines in paired tests, including large wins that a tighter policy could forfeit.
 
-### Losing streak, rounds 29–35
+### Losing streak, rounds 29–36
 
-The seven rounds lost 31,134 chips over 7,000 hands (−22.2 bb/100) with zero missed decisions. In rounds 29–32 the bot lost 5,935 chips in eight turn-locked showdowns. Averaging over possible river cards given the revealed pockets gives −5,060 chips. Across the first 11 v5 rounds, the corresponding turn-locked results were −19,638 observed and −22,152 conditional on the revealed cards. The turn losses persisted after this runout adjustment. The estimate includes only realized showdowns and does not measure which actions were optimal at the time.
+The eight rounds lost 38,177 chips over 8,000 hands (−23.9 bb/100) with zero missed decisions. In rounds 29–32 the bot lost 5,935 chips in eight turn-locked showdowns. Averaging over possible river cards given the revealed pockets gives −5,060 chips. Across the first 11 v5 rounds, the corresponding turn-locked results were −19,638 observed and −22,152 conditional on the revealed cards. The turn losses persisted after this runout adjustment. The estimate includes only realized showdowns and does not measure which actions were optimal at the time.
 
 In round 32, hands 127 and 272 each lost 100 BB against the same opponent using the same betting sequence. The bot called a flop re-raise, led the turn with one private pair or a pair on a paired board, and called another 50.5 BB re-raise at a 30% price. Both hands had zero equity against the revealed opponent at the second call. In round 33, hand 194 called 90.15 BB on the turn with nines and hand 472 called 43.9 BB with top pair. Each had about 5% against the shown cards. For a control, round 32 hand 587 called 60.35 BB with top pair and a stronger kicker and had 84% against the revealed hand. A candidate should distinguish the opponent’s repeated raises and our blockers from the amount alone.
 
@@ -41,6 +42,18 @@ The exact v5 heads-up range model uses all 45,540 compatible opponent-pocket and
 A narrow candidate checks a marginal made hand out of position on the turn after the sole opponent made a large raise over our opening flop bet. It preserves private flush draws and stronger made hands. In three official replay rounds it changed four turn leads, including both round 32 loss lines and round 33 hand 472, and preserved nine sampled winning controls. The fourth changed lead had earned 376 chips by making the opponent fold. On 15 paired local rounds, only three matched-prefix target decisions changed and gained 376 chips combined. The candidate still called when a simulated opponent answered the check with a shove in both round 32 fixtures. This limits the potential benefit to changing the betting path and cannot establish overall win-rate uplift.
 
 Imperial accepted the 30.0 KB turn-check revision (`fb00f2bab014`) just before 18:00 UTC. The exact file completed 600 uncapped and 200 capped smoke hands with zero timeouts, errors, illegal actions or exhausted banks. The newly added regression tests cover marginal holdings, premium pairs, true two pair, draws, position and a small prior raise. The candidate is also playing continuous sparring. [Upload portal](https://imperialaihack.com/pokerbots#team)
+
+### Other candidates tested for the turn losses
+
+| Change | Paired comparison with v5 plus the local raise-cap fix | Decision |
+| --- | --- | --- |
+| Evaluate each large wager on its own board prefix | −2.5 ± 2.6 bb/100 tight seven (10,000 hands), +3.7 ± 6.2 mixed seven (10,000), −11.3 ± 3.8 on an eight-seat repeated-counterraise field (12,000) | Keep offline. Exact replay kept the targeted loss calls. |
+| Spend more samples on big pots | −0.7 ± 2.8 tight seven (12,000), −4.5 ± 4.6 mixed seven (12,000) | Keep the current budgets. The exact calculation confirms substantial model error in the observed pots. |
+| Boost made-value weights after large turn re-raises | +0.7 ± 2.7 tight eight with counterraisers (12,000), −5.7 ± 4.5 mixed seven (10,000) | Keep offline. The one observed target fold was sensitive to the sample. |
+| Turn-check revision plus a downside margin for calls | −2.4 ± 3.1 tight eight (8,000), −5.0 ± 4.5 wide seven (8,000) | Drop the margin. It failed to consistently correct exact replay choices and did worse against bluff shoves. |
+| Larger premium raises over limps or small opens | −4.8 ± 5.2 tight seven (8,000), five matched-prefix target hands | Keep current sizing. The target rarely fired. |
+
+Round 36 hand 309 illustrates the next calibration question. Jacks called 30.1 BB on the turn at a 29% price and had 4.5% equity against the revealed hand. In the same round, expensive first-wager river calls earned 2,928 chips over four decisions. The next candidate should distinguish strong repeated betting lines with limited blockers from profitable late-street calls.
 
 An independent look at the scout’s button hypothesis found 129 first-action calls facing one raise and no callers, losing 414.45 BB in rounds 13–31. Pocket pairs accounted for 20 of those calls and earned 172.25 BB. A targeted candidate adds six grade points only to deep offsuit flats against non-wide opens. It gained +2.2 ± 2.4 bb/100 in a 12,000-hand tight seven-seat comparison and +0.9 ± 3.4 in a mixed seven-seat comparison of the same size. It lost −3.6 ± 4.5 in a 10,000-hand eight-seat test with an extra loose-aggressive opponent. The evidence is inconclusive, so the live policy keeps the original defense.
 
