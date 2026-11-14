@@ -21,6 +21,7 @@ SITE = 'https://imperialaihack.com'
 POLL_SECONDS = 300
 MIN_LADDER_VERSION = 4
 REVIEW_ORDER = ('ladder', 'internal', 'ladder', 'internal', 'ladder')
+LADDER_GRACE_SECONDS = 3 * POLL_SECONDS
 ROOT = Path(__file__).resolve().parent
 
 
@@ -51,6 +52,11 @@ def open_queue(root):
             done INTEGER, balanced INTEGER NOT NULL DEFAULT 0, summary TEXT,
             retry_after REAL NOT NULL DEFAULT 0, error TEXT
         )''')
+    db.execute('''CREATE TABLE IF NOT EXISTS review_window (
+        id INTEGER PRIMARY KEY CHECK (id=1), last_ladder REAL NOT NULL, after_review_ns INTEGER NOT NULL
+    )''')
+    db.execute('INSERT OR IGNORE INTO review_window VALUES (1, 0, 0)')
+    db.commit()
     return db
 
 
@@ -61,6 +67,7 @@ def ladder_path(hands, ref):
 
 
 def queue_ladder(db, hands, rows):
+    before = db.execute("SELECT COUNT(*) FROM rounds WHERE source='ladder'").fetchone()[0]
     for row in rows:
         if (row.get('version') or 0) < MIN_LADDER_VERSION or (row.get('hands') or 0) <= 0:
             continue
@@ -70,6 +77,11 @@ def queue_ladder(db, hands, rows):
             ON CONFLICT(replay_key) DO UPDATE SET bb100=excluded.bb100, metadata=excluded.metadata
             WHERE rounds.done IS NULL AND rounds.metadata IS NOT excluded.metadata
         ''', ('ladder/' + ref, str(ladder_path(hands, ref)), row['bb100'], json.dumps(row, sort_keys=True)))
+    if before != db.execute("SELECT COUNT(*) FROM rounds WHERE source='ladder'").fetchone()[0]:
+        previous = db.execute('SELECT last_ladder FROM review_window').fetchone()[0]
+        if previous and time() - previous > LADDER_GRACE_SECONDS:
+            db.execute('UPDATE review_window SET after_review_ns=?', (time_ns(),))
+        db.execute('UPDATE review_window SET last_ladder=?', (time(),))
 
 
 def queue_internal(db, inbox):
@@ -110,6 +122,14 @@ def next_round(db, token):
         rows = db.execute('''SELECT * FROM rounds WHERE source=? AND done IS NULL AND retry_after<=?
                             ORDER BY bb100, seq''', (source, time()))
         candidates[source] = next((row for row in rows if source == 'internal' or token or Path(row['path']).is_file()), None)
+    if candidates['ladder'] is None and candidates['internal'] is not None:
+        window = db.execute('SELECT last_ladder, after_review_ns FROM review_window').fetchone()
+        if time() - window['last_ladder'] <= LADDER_GRACE_SECONDS:
+            counts = dict(db.execute('SELECT source, COUNT(*) FROM rounds WHERE done>? GROUP BY source',
+                                     (window['after_review_ns'],)))
+            allowance = (2 * counts.get('ladder', 0) + 1) // 3
+            if counts.get('internal', 0) >= allowance:
+                return None, False
     if not all(candidates.values()):
         return candidates['ladder'] or candidates['internal'], False
     balanced = db.execute('SELECT COALESCE(SUM(balanced),0) FROM rounds').fetchone()[0]

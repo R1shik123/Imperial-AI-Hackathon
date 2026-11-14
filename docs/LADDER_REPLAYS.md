@@ -1,8 +1,8 @@
 # Imperial ladder replay findings
 
-## Current architecture, Saturday rounds 13–27
+## Current architecture, Saturday rounds 13–30
 
-The first-party v4 build (`547baadf2639`) played rounds 13–21. The v5 build (`ce420ff4555f`) fixed position indexing at six seats and first played round 22. V5’s first six rounds were all seven-seat tables, where the position thresholds are identical to v4. The lineups and deals vary between rounds. [Imperial results](https://imperialaihack.com/pokerbots#team)
+The first-party v4 build (`547baadf2639`) played rounds 13–21. The v5 build (`ce420ff4555f`) fixed position indexing at six seats and first played round 22. Its first nine rounds were all seven-seat tables, where the position thresholds are identical to v4. The lineups and deals vary between rounds. [Imperial results](https://imperialaihack.com/pokerbots#team)
 
 | Round | Bot | Seats | Chips | bb/100 | Misses |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -13,14 +13,17 @@ The first-party v4 build (`547baadf2639`) played rounds 13–21. The v5 build (`
 | 25 | v5 | 7 | −6,796 | −34.0 | 0 |
 | 26 | v5 | 7 | +1,994 | +10.0 | 0 |
 | 27 | v5 | 7 | −10,305 | −51.5 | 1 |
-| 22–27 total | v5 | 7 | −20,913 | −17.4 | 1 |
+| 28 | v5 | 7 | +8,964 | +44.8 | 0 |
+| 29 | v5 | 7 | −3,113 | −15.6 | 0 |
+| 30 | v5 | 7 | −6,807 | −34.0 | 0 |
+| 22–30 total | v5 | 7 | −21,869 | −12.1 | 1 |
 
 ### What drove the losses
 
 - **The biggest repeatable concern is postflop range calibration.** In round 23, hands 400 and 867 called over 97 BB against flop wagers above 13 times the prior pot. Against the actual shown opponents, the calls had about 28% and 23% showdown share and required about 48%. Round 24 hand 821 called 97.5 BB with two overcards and no heart on a three-heart board with two opponents. Actual showdown share against the two revealed hands was zero. Round 25 hand 197 had about 24% share against the shown hand and called 97.5 BB at a 49% price. These calculations enumerate future community cards conditional on the seats’ shown pockets. The bot had to estimate the full wagering range at the time.
 - **Strong hands also paid off sizable bets.** Round 25 hand 493 called a 1.90-pot flop raise with top pair and about 62% share against a shown flush draw at a 40% price, winning 115.3 BB. In round 22, king overpairs on a paired board won 134.6 BB in hand 901. In round 24, ace-kicker trips won 105.5 BB in hand 810. These hands guard against a blanket rule for big pots or paired boards.
-- **The issue extends beyond the river.** Round 25 hand 58 called 57.4 BB on the turn with kings against a made straight on a connected board. The share against the revealed hand was about 5% at a 29% price. In round 27 hand 118, the bot called twice for 69.2 BB total with tens on an ace-high board before making a river call that cost 22.4 BB at an 11% price. Diagnose the earlier decisions first. Round 27 hand 150 supplies another very large turn call to investigate. Round 27 also won three pots of at least 109.5 BB with preflop premiums, and no other round in the v5 sample reported a missed decision.
-- **Bounds on the findings.** Terminal river calls at prices above 30% lost 10,987 chips across 36 calls in v4, then gained 2,517 chips across 10 calls in v5. Cheaper v5 calls lost 3,485 chips across 67. The recorded hands were selected by our policy and a few large pots move these totals substantially. Prioritize the range model for specific lines in paired tests, including large wins that a tighter policy could forfeit.
+- **The issue extends beyond the river.** Round 25 hand 58 called 57.4 BB on the turn with kings against a made straight on a connected board. The share against the revealed hand was about 5% at a 29% price. In round 27 hand 118, the bot called twice for 69.2 BB total with tens on an ace-high board before making a river call that cost 22.4 BB at an 11% price. Hand 150 called 96.75 BB on the turn at a 48% price with 16% share against the revealed hand. Round 27 also won three pots of at least 109.5 BB with preflop premiums. It was the only v5 round in the sample with a timeout.
+- **Bounds on the findings.** Terminal river calls at prices above 30% lost 10,987 chips across 36 calls in v4 and 698 chips across 19 calls in v5. Cheaper v5 calls gained 6,837 chips across 87. The recorded hands were selected by our policy and a few large pots move these totals substantially. Prioritize the range model for specific lines in paired tests, including large wins that a tighter policy could forfeit.
 
 ### Internal validation
 
@@ -42,6 +45,10 @@ The 101 rounds had zero errors, illegal actions or exhausted banks. The highest 
 The research toolkit’s pseudo-harmonic bet-size interpolation runs in replay forecasting. Across the nine v4 rounds, the smoothed seat-and-size forecasts had Brier score 0.5301 and log loss 0.8904 over 614 responses. Seat-only shrinkage scored 0.5309 and 0.8835. The two metrics point in different directions. The current bot already shrinks opponent estimates and keeps a broad component in its range weights. Keep interpolation and new prediction models in the analysis pipeline until changes improve paired chip results. A 60/40 review queue now combines real results with samples from continuous sparring. [Toolkit handoff](../research_modules/HANDOFF.md)
 
 The latest feature research motivated a standalone pilot for a pot-sized river shove with exclusive nuts. The pilot required heads-up play, position, a check to us and a full-card proof that no opponent holding could tie or win. It fired in one of 249 checked-to local spots across 16,000 candidate hands. Both the baseline bet and the shove were called, and the shove gained 91 chips. None of 237 comparable ladder decisions through round 26 qualified. Aggregate local differences were −7.6 ± 3.7 (tight six), −10.5 ± 5.2 (mixed seven), −7.1 ± 4.3 (tight eight) and −37.4 ± 27.9 (mixed eight) bb/100, four paired rounds each. Those differences cannot be attributed to the single changed action. Under a fixed clock, the arms produced identical action histories for 480 control hands. Opportunity density and live performance evidence were too low to deploy the rule. [Features review](OPEN_SOURCE_BOT_FEATURES.md)
+
+Two independent pilots discounted weaker holdings against large heads-up flop or turn opening shoves. The 1.5-pot variant scored −2.0 ± 3.7 bb/100 on 12,000 matched seven-seat mixed hands. A variant with a two-pot trigger, draw features and smoothly increasing pressure scored −1.0 ± 3.0 over 10,000 tight-field paired hands. In follow-up tests with two dedicated overbet opponents, it scored −2.2 ± 4.6 on the value-heavy field and −6.5 ± 3.8 against the wider bluffing field, each over 12,000 paired hands. Both variants completed without errors, illegal actions or timeouts. Keep the stress opponents for future tests. The review notes now show exact share against revealed holdings for large locked flop and turn calls.
+
+The next pilot follows the scout finding on repeated large bets from one opponent. It uses the live `BettingLine`’s pot accounting, applies the new margin heads-up on the turn and river, and gradually shrinks by opponent and street with a 30% weak-showdown prior. Weak showdowns are a proxy for bluff evidence, with selection bias. The pilot takes the larger of the existing river surcharge and the new margin. Its scope excludes multiway lines, where hand-level chip attribution is weaker, and it measures results against the current first-party bot using mixed, tight and bluffing lineups. [Scout proposal](SCOUT_CYCLE_1.md) · [Candidate builder](../research_modules/build_bigline_candidate.py)
 
 ## Historical practice and opening rounds
 
