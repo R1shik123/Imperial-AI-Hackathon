@@ -2,10 +2,6 @@
 
 Research only, no bot changes. Source notes are below, condensed from full reads of each paper. Every paper here was read in full, except where marked.
 
-**Pending (the readers were stopped when the usage limit was hit):**
-- AIVAT (arXiv 1612.06915 and the AAAI-18 version), and the 2006 optimal unbiased estimators paper. The PDFs are downloaded but the review is not written.
-- Luck vs skill (Comm. Stat. 2019, DOI 10.1080/03610918.2019.1698746), and Potter van Loon et al., PLOS ONE 2015.
-
 **Not obtainable:**
 - MIVAT (White & Bowling, IJCAI 2009)
 - Ponsen et al., AAAI 2008
@@ -89,3 +85,56 @@ Research only, no bot changes. Source notes are below, condensed from full reads
 - Style statistics such as VPIP and aggression predict results only weakly.
 
 **Estimate for our setting (reader's arithmetic, not from the paper):** our per-hand standard deviation is about twice theirs, so an equal edge would need about 4× as many hands.
+
+### AIVAT (Burch et al., arXiv 1612.06915 and AAAI-18) and Zinkevich et al. 2006, "Optimal Unbiased Estimators" (AAAI-06)
+
+**Read:** both, in full. In the extracted text the summation signs and fractions are flattened, and the tables are flattened but recoverable.
+
+**The 2006 advantage sum:**
+- Estimate = u(h) + Σ over "known" events of [E_k V(h·e) − V(h·e_obs)].
+- "Known" events can include **our own bot's policy**, not just the card deals.
+- The estimate is unbiased for **any** fixed V; a better V only lowers the variance.
+- Theorem 3: the true conditional value gives the minimum-variance estimator.
+- DIVAT is the special case where V comes from a bet-for-value policy, which needs every player's cards.
+- DIVAT results (heads-up limit), SD in sb/hand:
+  - self-play: 4.9 → 2.1, about 5.7× fewer hands;
+  - expert vs program: 5.5 → 2.0, about 7.2× fewer;
+  - the expert match needed 800 hands to exclude break-even with money, 100 with DIVAT.
+
+**MIVAT:**
+- Adds one term per chance event: E_o[u(o)] − u(o).
+- Corrects for card luck, but not for luck from actions drawn out of a randomised strategy.
+
+**AIVAT:**
+- AIVAT = base value + Σ_H k_H.
+- The base value comes from "imaginary observations": the hand re-scored over all of our possible private holdings, weighted by the probability that we play this line with each.
+- Each k_H term is the expected value before our choice minus the value after the observed choice, averaged over our holdings weighted by reach probability.
+- **What it needs:**
+  - our full strategy for every holding at every decision;
+  - any value function u;
+  - the opponents' hole cards, which define the partitions H.
+- **Results:**
+
+  | Test | SD before | SD after |
+  |---|---|---|
+  | Leduc self-play | 3.513 | 0.0038 (−99.9%) |
+  | Leduc, Nash vs random call/raise | 5.761 | 1.437 |
+  | Heads-up no-limit bots, 1M games | 25.96 | 8.10 (−68%, about 10× fewer hands) |
+  | DeepStack vs pros, 44,852 games, stacks reset every hand | 492±220 mbb/g | 486±40 mbb/g (−85% SD, 44× fewer games) |
+
+  - The DeepStack match used DeepStack's own value estimates as u.
+- **Players:** no experiments with more than two players. The formalism allows any number of players. With 7–8 seats, the opponents' action randomness stays uncorrected.
+
+**What we can compute:**
+- **Live logs:** these terms are computable and exactly unbiased:
+  - our hole-card term, E over 1,326 combos of V_pre − V_pre(ours);
+  - our action terms, Σ_a σ(a)V(a) − V(a_obs), which need σ logged live at decision time.
+- **Live logs, board-card terms:** only approximate (card removal from opponents' unseen cards). Full AIVAT can't be computed live because opponents' cards are needed.
+- **Local simulator:** everything, including exact board-card terms and full AIVAT with Pa = {chance, us}. Full AIVAT is costly: about 1,000 holdings per decision. Duplicate seat rotation can be layered on top.
+
+**Pitfalls:**
+- Using a σ that differs from the one actually sampled biases the action terms. Monte Carlo rollouts and deadline fallbacks make this likely, so log σ live.
+- A wrong deck distribution biases the chance terms.
+- V must not use information from later in the hand, and must not be fitted on the same hands being evaluated.
+- Seat effects need rotating seats evenly, or a correction term of their own.
+- The 2006 paper warns that "cards face-up" style metrics are biased.
