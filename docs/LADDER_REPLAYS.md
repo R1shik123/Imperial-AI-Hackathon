@@ -1,6 +1,6 @@
 # Imperial ladder replay findings
 
-## Current architecture, Saturday rounds 13–30
+## Current architecture, Saturday rounds 13–35
 
 The first-party v4 build (`547baadf2639`) played rounds 13–21. The v5 build (`ce420ff4555f`) fixed position indexing at six seats and first played round 22. Its first nine rounds were all seven-seat tables, where the position thresholds are identical to v4. The lineups and deals vary between rounds. [Imperial results](https://imperialaihack.com/pokerbots#team)
 
@@ -16,7 +16,12 @@ The first-party v4 build (`547baadf2639`) played rounds 13–21. The v5 build (`
 | 28 | v5 | 7 | +8,964 | +44.8 | 0 |
 | 29 | v5 | 7 | −3,113 | −15.6 | 0 |
 | 30 | v5 | 7 | −6,807 | −34.0 | 0 |
-| 22–30 total | v5 | 7 | −21,869 | −12.1 | 1 |
+| 31 | v5 | 6 | −4,427 | −22.1 | 0 |
+| 32 | v5 | 8 | −5,064 | −25.3 | 0 |
+| 33 | v5 | 8 | −8,212 | −41.1 | 0 |
+| 34 | v5 | 8 | −2,829 | −14.1 | 0 |
+| 35 | v5 | 8 | −682 | −3.4 | 0 |
+| 22–35 total | v5 | 6–8 | −43,083 | −15.4 | 1 |
 
 ### What drove the losses
 
@@ -24,6 +29,20 @@ The first-party v4 build (`547baadf2639`) played rounds 13–21. The v5 build (`
 - **Strong hands also paid off sizable bets.** Round 25 hand 493 called a 1.90-pot flop raise with top pair and about 62% share against a shown flush draw at a 40% price, winning 115.3 BB. In round 22, king overpairs on a paired board won 134.6 BB in hand 901. In round 24, ace-kicker trips won 105.5 BB in hand 810. These hands guard against a blanket rule for big pots or paired boards.
 - **The issue extends beyond the river.** Round 25 hand 58 called 57.4 BB on the turn with kings against a made straight on a connected board. The share against the revealed hand was about 5% at a 29% price. In round 27 hand 118, the bot called twice for 69.2 BB total with tens on an ace-high board before making a river call that cost 22.4 BB at an 11% price. Hand 150 called 96.75 BB on the turn at a 48% price with 16% share against the revealed hand. Round 27 also won three pots of at least 109.5 BB with preflop premiums. It was the only v5 round in the sample with a timeout.
 - **Bounds on the findings.** Terminal river calls at prices above 30% lost 10,987 chips across 36 calls in v4 and 698 chips across 19 calls in v5. Cheaper v5 calls gained 6,837 chips across 87. The recorded hands were selected by our policy and a few large pots move these totals substantially. Prioritize the range model for specific lines in paired tests, including large wins that a tighter policy could forfeit.
+
+### Losing streak, rounds 29–35
+
+The seven rounds lost 31,134 chips over 7,000 hands (−22.2 bb/100) with zero missed decisions. In rounds 29–32 the bot lost 5,935 chips in eight turn-locked showdowns. Averaging over possible river cards given the revealed pockets gives −5,060 chips. Across the first 11 v5 rounds, the corresponding turn-locked results were −19,638 observed and −22,152 conditional on the revealed cards. The turn losses persisted after this runout adjustment. The estimate includes only realized showdowns and does not measure which actions were optimal at the time.
+
+In round 32, hands 127 and 272 each lost 100 BB against the same opponent using the same betting sequence. The bot called a flop re-raise, led the turn with one private pair or a pair on a paired board, and called another 50.5 BB re-raise at a 30% price. Both hands had zero equity against the revealed opponent at the second call. In round 33, hand 194 called 90.15 BB on the turn with nines and hand 472 called 43.9 BB with top pair. Each had about 5% against the shown cards. For a control, round 32 hand 587 called 60.35 BB with top pair and a stronger kicker and had 84% against the revealed hand. A candidate should distinguish the opponent’s repeated raises and our blockers from the amount alone.
+
+The exact v5 heads-up range model uses all 45,540 compatible opponent-pocket and river assignments at these turn calls. It estimated 50.4% and 66.9% for the round 32 examples against their modeled ranges. Round 33 hand 472 was 70.5% modeled versus 4.5% against the revealed trips. Round 34 repeated the light turn call with pocket jacks in hand 63 and tens in hand 105. Increasing samples can narrow estimator noise, but cannot repair an overbroad betting range.
+
+A narrow candidate checks a marginal made hand out of position on the turn after the sole opponent made a large raise over our opening flop bet. It preserves private flush draws and stronger made hands. In three official replay rounds it changed four turn leads, including both round 32 loss lines and round 33 hand 472, and preserved nine sampled winning controls. The fourth changed lead had earned 376 chips by making the opponent fold. On 15 paired local rounds, only three matched-prefix target decisions changed and gained 376 chips combined. The candidate still called when a simulated opponent answered the check with a shove in both round 32 fixtures. This limits the potential benefit to changing the betting path and cannot establish overall win-rate uplift.
+
+Imperial accepted the 30.0 KB turn-check revision (`fb00f2bab014`) just before 18:00 UTC. The exact file completed 600 uncapped and 200 capped smoke hands with zero timeouts, errors, illegal actions or exhausted banks. The newly added regression tests cover marginal holdings, premium pairs, true two pair, draws, position and a small prior raise. The candidate is also playing continuous sparring. [Upload portal](https://imperialaihack.com/pokerbots#team)
+
+An independent look at the scout’s button hypothesis found 129 first-action calls facing one raise and no callers, losing 414.45 BB in rounds 13–31. Pocket pairs accounted for 20 of those calls and earned 172.25 BB. A targeted candidate adds six grade points only to deep offsuit flats against non-wide opens. It gained +2.2 ± 2.4 bb/100 in a 12,000-hand tight seven-seat comparison and +0.9 ± 3.4 in a mixed seven-seat comparison of the same size. It lost −3.6 ± 4.5 in a 10,000-hand eight-seat test with an extra loose-aggressive opponent. The evidence is inconclusive, so the live policy keeps the original defense.
 
 ### Internal validation
 

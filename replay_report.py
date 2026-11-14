@@ -10,7 +10,7 @@ from engine.cards import evaluate, to_int
 
 
 def shown_share(hand, hero, board):
-    """Exact share versus the revealed showdown hands on the board at the call."""
+    """Exact share against the revealed showdown hands on this board prefix."""
     pockets = [list(map(to_int, hand['hole'][seat])) for seat in hand['showdown']]
     hero_index = list(hand['showdown']).index(str(hero))
     public = list(map(to_int, board))
@@ -35,11 +35,13 @@ def review_hand(hand, hero, chips, position):
     street, pot = 'preflop', 0
     board = []
     live = {seat for seat, stack in enumerate(stacks) if stack}
+    raiser = None
     actions = []
     for kind, *event in hand['events']:
         if kind == 'board':
             street, board = event
             bets = [0] * len(stacks)
+            raiser = None
             continue
         if kind == 'win':
             break
@@ -53,17 +55,19 @@ def review_hand(hand, hero, chips, position):
                             'pot_bb': pot / bb, 'to_call_bb': owed / bb}
                 if owed:
                     decision['price'] = owed / (pot + owed)
+                    decision['aggressor'] = raiser
                 if action == 'raise':
                     decision['raise_to_bb'] = amount / bb
                     if pot + owed:
                         decision['raise_fraction'] = (change - owed) / (pot + owed)
-                if (action == 'call' and street in ('flop', 'turn') and owed >= 20 * bb
-                        and (owed == stacks[hero] or all(stacks[i] == 0 for i in live - {hero}))
+                if (action == 'call' and board and owed >= 20 * bb
                         and set(map(str, live)) == hand['showdown'].keys()):
                     decision['shown_share'] = shown_share(hand, hero, board)
                 actions.append(decision)
             if action == 'fold':
                 live.remove(seat)
+            elif action == 'raise':
+                raiser = seat
         else:
             change = event[1] if kind == 'post' else -event[1]
         bets[seat] += change
@@ -150,8 +154,8 @@ def summarize_round(data, source):
     if suspect_calls:
         ids = ', '.join(str(hand['hand']) for hand, _ in suspect_calls)
         review_points.append({
-            'observation': f'All-in calls in hands {ids} needed at least ten points more equity than the revealed hands allowed.',
-            'next_test': 'Test the range estimate against opponents that vary their value and bluff shove frequencies.',
+            'observation': f'Large calls in hands {ids} needed at least ten points more equity than the revealed hands allowed.',
+            'next_test': 'Check the bettor’s line and match both bluff and value opponents in the local test.',
         })
     expensive = bands['above 30%']
     if expensive['calls'] and expensive['net_bb'] < 0:

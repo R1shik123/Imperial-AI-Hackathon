@@ -458,6 +458,42 @@ def raise_to(state, total):
     return {'action': 'raise', 'amount': max(state['min_raise_to'], min(state['max_raise_to'], round(total)))}
 
 
+def substantial_flop_counterraise(history, bb, seats, hero, villain):
+    """Detect a strong raise over our own opening flop bet."""
+    line = BettingLine(seats)
+    first = None
+    for event in history:
+        street = event['street']
+        if street == 'turn':
+            break
+        due, _, previous = line.add(event, bb)
+        if street == 'flop' and event['action'] == 'raise':
+            if previous == 0:
+                first = event['seat']
+            elif previous == 1:
+                return first == hero and event['seat'] == villain and due > 0 and line.size == 2
+    return False
+
+
+def check_after_counterraise(state, opponent, position, hero_rank, tier, board_mask, hole_mask):
+    """Give a marginal made hand a cheaper turn after a large flop raise."""
+    if state['street'] != 'turn' or position or state['to_call'] or not 0.57 <= tier < 0.75:
+        return False
+    # Preserve meaningful two pair, premium one pair and a four-flush draw
+    # with private participation. Only passive marginal value is targeted.
+    category = hero_rank >> 20
+    if category == 1:
+        a, b = (RANKS.index(card[0]) for card in state['hole_cards'])
+        if a == b and a >= 9 or a != b and min(a, b) >= 9:
+            return False
+    cards = board_mask | hole_mask
+    if any((cards >> shift & RANK_MASK).bit_count() == 4 and
+           (hole_mask >> shift & RANK_MASK) for shift in (0, 13, 26, 39)):
+        return False
+    return substantial_flop_counterraise(state['history'], state['big_blind'], len(state['stacks']),
+                                        state['seat'], opponent)
+
+
 def river_sizing(rows, pot, candidates, profile, deadline):
     """Compare terminal check with bets under two plausible response models."""
     masses = {}
@@ -596,7 +632,8 @@ class Agent:
             self.line.add(event, state['big_blind'])
         ranges = range_features(self.line, self.profiles, opponents, street)
         board_mask = card_bits(board)
-        hero_rank = hand_rank(board_mask | card_bits(hole))
+        hole_mask = card_bits(hole)
+        hero_rank = hand_rank(board_mask | hole_mask)
         ranks = [card % 13 for card in board]
         river = street == 3
         tier = made_tier(hero_rank, hand_rank(board_mask) if river else -1, ranks)
@@ -641,6 +678,9 @@ class Agent:
                 return CHECK
         target = 0.64 if len(opponents) == 1 else 0.53 if len(opponents) == 2 else 0.47
         if tier >= 0.57 and equity > target:
+            if (len(opponents) == 1 and
+                    check_after_counterraise(state, opponents[0], position, hero_rank, tier, board_mask, hole_mask)):
+                return CHECK
             size = 0.77 if tier >= 0.86 else 0.48
             return raise_to(state, bets[seat] + size * pot)
         if not river and len(active) == 1 and position and tier < 0.57 and equity >= 0.23:
