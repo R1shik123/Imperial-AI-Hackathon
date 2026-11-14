@@ -9,6 +9,9 @@ class Persona:
     def __init__(self):
         self.rng = random.Random()
 
+    def on_table_start(self, info):
+        self.rng.seed(1717 + info['seat'])
+
     def act(self, s):
         P, r = self.P, self.rng
         pre, cat, draw, _ = info(s)
