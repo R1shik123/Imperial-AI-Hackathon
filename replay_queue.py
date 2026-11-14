@@ -116,12 +116,14 @@ def clear_reviewed_inbox(db, inbox):
     return errors
 
 
-def next_round(db, token):
+def next_round(db, token, internal_only=False):
     candidates = {}
-    for source in ('ladder', 'internal'):
+    for source in (('internal',) if internal_only else ('ladder', 'internal')):
         rows = db.execute('''SELECT * FROM rounds WHERE source=? AND done IS NULL AND retry_after<=?
                             ORDER BY bb100, seq''', (source, time()))
         candidates[source] = next((row for row in rows if source == 'internal' or token or Path(row['path']).is_file()), None)
+    if internal_only:
+        return candidates['internal'], False
     if candidates['ladder'] is None and candidates['internal'] is not None:
         window = db.execute('SELECT last_ladder, after_review_ns FROM review_window').fetchone()
         if time() - window['last_ladder'] <= LADDER_GRACE_SECONDS:
@@ -179,7 +181,7 @@ def review(db, root, row, token, balanced):
                (time_ns(), balanced, json.dumps(summary), row['seq']))
 
 
-def write_status(db, root, checked, problems, new_reviews):
+def write_status(db, root, checked, problems, new_reviews, paused_until=None):
     pending = Counter()
     done = Counter()
     for row in db.execute('SELECT source, done IS NOT NULL AS finished, COUNT(*) AS n FROM rounds GROUP BY source, finished'):
@@ -187,12 +189,16 @@ def write_status(db, root, checked, problems, new_reviews):
     failures = db.execute('SELECT COUNT(*) FROM rounds WHERE done IS NULL AND error IS NOT NULL').fetchone()[0]
     status = {'checked_at': now(), 'ladder_checked_at': checked, 'pending': dict(pending), 'reviewed': dict(done),
               'waiting_for_retry': failures, 'new_reviews': new_reviews, 'problems': problems}
+    if paused_until is not None:
+        status['ladder_paused_until'] = paused_until.isoformat(timespec='seconds')
     save_round(root / 'status.json', status)
     body = ['# Poker replay review', '', f"Last check {status['checked_at']}",
             f"Last successful Imperial poll {checked or 'pending'}", '',
             '| Source | Reviewed | Waiting |', '| --- | ---: | ---: |']
     for source in ('ladder', 'internal'):
         body.append(f'| {source} | {done[source]} | {pending[source]} |')
+    if paused_until is not None:
+        body.extend(('', f"- Internal review only until {status['ladder_paused_until']}."))
     for problem in problems:
         body.extend(('', f'- {problem}'))
     body.extend(('', '## Recent reviews', ''))
@@ -211,12 +217,13 @@ def write_status(db, root, checked, problems, new_reviews):
     return status
 
 
-def poll(db, root, hands, limit, offline):
+def poll(db, root, hands, limit, offline, resume_at=None):
     problems, token, rows, checked = [], '', [], None
     status_path = root / 'status.json'
     if status_path.is_file():
         checked = read_json(status_path).get('ladder_checked_at')
-    if offline:
+    internal_only = resume_at is not None and datetime.now(timezone.utc) < resume_at
+    if not internal_only and offline:
         for path in sorted(hands.glob('*.json')):
             try:
                 data = read_json(path)
@@ -224,7 +231,7 @@ def poll(db, root, hands, limit, offline):
                     rows.append(data['round'])
             except (OSError, ValueError):
                 problems.append(f'Could not read saved replay {path.name}')
-    else:
+    elif not internal_only:
         try:
             token = replay_token()
             if not token:
@@ -236,13 +243,14 @@ def poll(db, root, hands, limit, offline):
 
     with db:
         db.execute('BEGIN IMMEDIATE')
-        queue_ladder(db, hands, rows)
+        if not internal_only:
+            queue_ladder(db, hands, rows)
         problems.extend(queue_internal(db, root / 'inbox'))
     new_reviews = 0
     for _ in range(limit):
         with db:
             db.execute('BEGIN IMMEDIATE')
-            row, balanced = next_round(db, token)
+            row, balanced = next_round(db, token, internal_only)
             if row is None:
                 break
             try:
@@ -254,7 +262,18 @@ def poll(db, root, hands, limit, offline):
                 db.execute('UPDATE rounds SET retry_after=?, error=? WHERE seq=?',
                            (time() + POLL_SECONDS, error, row['seq']))
     problems.extend(clear_reviewed_inbox(db, root / 'inbox'))
-    return write_status(db, root, checked, sorted(set(problems)), new_reviews)
+    return write_status(db, root, checked, sorted(set(problems)), new_reviews,
+                        resume_at if internal_only else None)
+
+
+def absolute_time(value):
+    try:
+        result = datetime.fromisoformat(value)
+        if result.tzinfo is not None:
+            return result.astimezone(timezone.utc)
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError('enter an ISO date and time with a UTC offset')
 
 
 def main():
@@ -263,6 +282,8 @@ def main():
     parser.add_argument('--hands', type=Path, default=ROOT / 'hands')
     parser.add_argument('--watch', action='store_true', help='repeat the poll every five minutes')
     parser.add_argument('--offline', action='store_true', help='use saved ladder replays with results metadata')
+    parser.add_argument('--ladder-resume-at', type=absolute_time,
+                        help='review only internal replays until this ISO time with a UTC offset')
     parser.add_argument('--limit', type=int, default=3, help='maximum number of full reviews per poll')
     parser.add_argument('--save-token', action='store_true', help='encrypt the replay token for this Windows user')
     args = parser.parse_args()
@@ -284,7 +305,7 @@ def main():
     try:
         while not args.watch or not stop.exists():
             try:
-                print(json.dumps(poll(db, root, hands, args.limit, args.offline)), flush=True)
+                print(json.dumps(poll(db, root, hands, args.limit, args.offline, args.ladder_resume_at)), flush=True)
             except (OSError, sqlite3.Error, ValueError) as exc:
                 print(f'Replay poll failed: {exc}', flush=True)
                 if not args.watch:
@@ -292,6 +313,10 @@ def main():
             if not args.watch:
                 break
             next_poll = max(next_poll + POLL_SECONDS, monotonic())
+            if args.ladder_resume_at is not None:
+                remaining = args.ladder_resume_at.timestamp() - time()
+                if remaining > 0:
+                    next_poll = min(next_poll, monotonic() + remaining)
             while monotonic() < next_poll and not stop.exists():
                 sleep(min(5, max(0, next_poll - monotonic())))
     finally:

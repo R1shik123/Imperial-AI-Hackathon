@@ -4,12 +4,13 @@ Use the official Imperial engine for final comparisons. `bench.py` seats our Pyt
 
 ## Sparring opponents
 
-The continuous pool has 14 distinct opponent entries across four lineups. The two published Fullhouse entries run under Imperial's blinds and stack resets with up to two seconds per opponent action. They prefer native `eval7` and use a standard-library evaluator on a clean Python installation. Replays report the evaluator each opponent loaded. [Packaged opponents and provenance](packaging/README.md)
+The continuous pool has 19 distinct opponent entries across five lineups. Three published Fullhouse policies run under Imperial's blinds and stack resets with up to two seconds per opponent action. They prefer native `eval7` and use a standard-library evaluator on a clean Python installation. Replays report the evaluator each opponent loaded. Lucas uses the upstream equity budgets. Advit’s Bayesian Exploiter uses all 169 sampled preflop buckets from the original warmup. [Packaged opponents and provenance](packaging/README.md)
 
 To match the native evaluator used on the Windows training machine, install the pinned version in the runner's Python environment. On Windows use `py -3.12 -I -m pip install -r requirements-sparring.txt`. On Linux or a Codespace, use `python3.12 -m pip install -r requirements-sparring.txt` inside the environment you use for sparring. The opponent subprocess uses Python's isolated mode, so install into that environment's regular package directory rather than with `--user`.
 
 | Lineup | What it tests |
 | --- | --- |
+| `exploiters` | Three published Fullhouse policies, an opponent that switches gears, preflop squeezes, repeated turn and river betting, and out-of-position check-raises. |
 | `adaptive` | Lucas Hsu and Vikram v12 plus a river overbettor, a nit, a wide scripted profile, a station and the kit's tight-aggressive bot. |
 | `mixed` | Lucas, a nit, a loose-aggressive bot, an all-in specialist, a balanced bot, the kit's tight-aggressive bot and its calling station. |
 | `pressure` | Lucas together with repeated counterraises, value-heavy and bluff-heavy postflop overbets, a polar river bettor, a balanced bot and a loose-aggressive bot. |
@@ -30,7 +31,7 @@ Use `--seats 6`, `7` or `8` to select a table size. Repeat `--opponent` to contr
 py -3.12 sparring.py
 ```
 
-The command rotates 1,000-hand games through all four lineups at six, seven and eight seats. It loads and hashes the current bot once per round, so each replay corresponds to the file that played. The session keeps round summaries and the 32 latest full replays under `training-data/sparring/`. Run `analyze_training.py` on that session’s `replays` folder or send selected rounds to the five-minute review queue. Press Ctrl+C in the foreground or create a file named `stop` in the printed session directory to finish the current round and exit. [Replay queue setup](docs/REPLAY_WORKFLOW.md#internal-matches)
+The command rotates 1,000-hand games through all five lineups at six, seven and eight seats. It loads and hashes the current bot once per round, so each replay corresponds to the file that played. The session keeps round summaries and the 32 latest full replays under `training-data/sparring/`. Run `analyze_training.py` on that session’s `replays` folder or send selected rounds to the five-minute review queue. Press Ctrl+C in the foreground or create a file named `stop` in the printed session directory to finish the current round and exit. [Replay queue setup](docs/REPLAY_WORKFLOW.md#internal-matches)
 
 ## Hosted platforms
 

@@ -1,6 +1,6 @@
 # Packaged open-source bot: Lucas Hsu's Fullhouse finalist
 
-`lucas_bot_packaged.py` is the `Agent` used for sparring in the mixed, tight, adaptive and pressure fields. It is built from Lucas Hsu's published Fullhouse finalist (`v16_squeeze_C_metacap`, MIT license, pinned at commit 8b98ee3e, SHA-256 `ffa1ac50…`). The historical `field/fullhouse_lucas.py` entry also uses this build. [Upstream source](https://github.com/lucashsu007-create/fullhouse-hackathon-write-up-repo/tree/8b98ee3efce3b224177609352258dc86db901cce) · [Full license](LICENSE-lucas)
+`lucas_bot_packaged.py` is the `Agent` used for sparring across all five continuous fields. It is built from Lucas Hsu's published Fullhouse finalist (`v16_squeeze_C_metacap`, MIT license, pinned at commit 8b98ee3e, SHA-256 `ffa1ac50…`). The historical `field/fullhouse_lucas.py` entry also uses this build. [Upstream source](https://github.com/lucashsu007-create/fullhouse-hackathon-write-up-repo/tree/8b98ee3efce3b224177609352258dc86db901cce) · [Full license](LICENSE-lucas)
 
 **Rebuild:**
 
@@ -15,8 +15,7 @@ The build checks the source's SHA-256 and asserts every edit.
 1. **Native eval7 with a standard-library fallback.** The fallback covers `Card`, `evaluate` and `HandRange(...).hands`.
    - The former opponent adapter loaded upstream directly. Before native `eval7` was installed, it returned `None` for equity calls and played the heuristic fallback on the Windows host.
    - The shim matched the dealer evaluator on 20,000 random comparisons using pairs of pockets on the same flop, turn or river. All 169 starting-hand classes had the expected combo counts and all seven range strings used by the entrant loaded with nonempty combo lists. The parser covers the syntax used by this entrant.
-2. **Time budgets.** The bot was tuned for Fullhouse's 2 s per action (0.2–0.45 s per equity call). Each equity call now gets at most 2.5 ms; the Agent lowers this as the round's bank drains, and the minimum number of Monte Carlo iterations drops from 120 to 30.
-   - At 2.5 ms, a test spot gives equity 0.704 (SD 0.046) against 0.712 with a 200 ms budget.
+2. **Time budgets.** The sparring port uses the upstream 0.2–0.45 s equity budgets and minimum of 120 Monte Carlo samples. The opponent slot allows up to 2 s per decision.
 3. **Agent adapter.**
    - Maps the Imperial state to the bot's view and clamps raises to legal amounts.
    - Resets the bot's module-level opponent stats at `on_table_start`.
@@ -24,7 +23,7 @@ The build checks the source's SHA-256 and asserts every edit.
 
 No strategy constants were changed.
 
-## Checks (Rishik's Mac, CPython 3.11)
+## Historical checks of the 2.5 ms port (Rishik's Mac, CPython 3.11)
 
 | Check | Result |
 |---|---|
@@ -50,3 +49,9 @@ The benchmarks ran with 3 parallel jobs, so the 1–7 timeouts seen there come m
 `vikram_bot.py` carries the MIT-licensed Fullhouse submission from Vikknows at commit `cb16737fea04805f2ab1bd7f6a6de6f9bb0ea974`. The upstream file's SHA-256 is `eabc9e5b6b207345084f0e4d456d14568a0cf0bf492e42a6dd41b4156f392ac5`. The author reports results against their own synthetic fields in 4–6-player games. [Source](https://github.com/Vikknows/Fullhouse-Hackathon/blob/cb16737fea04805f2ab1bd7f6a6de6f9bb0ea974/bots/submission_candidate/bot.py) · [Author's evaluation](https://github.com/Vikknows/Fullhouse-Hackathon/blob/cb16737fea04805f2ab1bd7f6a6de6f9bb0ea974/PROJECT_README.md) · [Full license](LICENSE-vikram)
 
 The local port shares Lucas's evaluator selection. Its adapter sets the Imperial blinds and starting stack, maps seven- and eight-seat positions, supplies the last 200 public actions from completed hands with their street labels, seeds its own randomness, and clamps the output to the legal actions. It keeps the upstream decision budget because it trains as an opponent. Replays report the evaluator version and source hashes. Use this entry through `bench.py --field adaptive` or seat it explicitly with `--opponent packaging/vikram_bot.py`.
+
+## Advit Arora's Bayesian Exploiter
+
+`advit_bayesian.py` adapts the MIT-licensed Bayesian Exploiter from Advit’s Fullhouse repository at `e504793d480b1b975f25258d25939b45c6dbd5a4`. The upstream source SHA-256 is `4d8b2772b9b7387c00b3ccbe33343618f13720be7841ea2ab806d062a92db738`. This repository includes multiple strategies. This port uses the Bayesian Exploiter policy. [Pinned source](https://github.com/advitrocks9/fullhouse-bot/blob/e504793d480b1b975f25258d25939b45c6dbd5a4/bots/competitors/bayesian_exploiter/bot.py) · [Full license](LICENSE-advit)
+
+The port loads `advit_preflop.json`, generated once by running the upstream `_mc_equity_vs_random(cards, 1500)` on every `_all_buckets()` representative with seed `60071` and `eval7` 0.1.11. Startup checks all 169 entries before constructing the 1,326-combo ordering. This gives the policy its full warmup table within normal local startup time. The adapter supplies the current history and prior voluntary actions for its opponent model. It uses the source's range-filtered sampling postflop.

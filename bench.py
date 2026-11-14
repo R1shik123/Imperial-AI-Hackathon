@@ -21,10 +21,17 @@ from engine.players import SubprocessPlayer  # noqa: E402
 MAX_DECISION_MS = 25.0
 LUCAS = 'packaging/lucas_bot_packaged.py'
 VIKRAM = 'packaging/vikram_bot.py'
+ADVIT = 'packaging/advit_bayesian.py'
+FULLHOUSE_ADAPTER = 'packaging/fullhouse_adapter.py'
+BALANCED_SUPPORT = ('field/_lib.py', 'field/balanced.py', 'engine/cards.py')
 OPPONENT_DEPENDENCIES = {
-    VIKRAM: (LUCAS,),
+    VIKRAM: (LUCAS, FULLHOUSE_ADAPTER),
+    ADVIT: (LUCAS, FULLHOUSE_ADAPTER, 'packaging/advit_preflop.json'),
     'field/fullhouse_lucas.py': (LUCAS,),
-    'field/polar_river.py': ('field/_lib.py', 'field/balanced.py'),
+    'field/gear_switch.py': ('field/lag.py', 'field/nit.py', 'field/persona.py', 'field/_lib.py'),
+    **{f'field/{name}.py': BALANCED_SUPPORT
+       for name in ('polar_river', 'squeezer', 'barreller', 'check_raiser', 'overbet_pressure', 'repeated_counterraise')},
+    'field/overbet_bluffer.py': ('field/overbet_pressure.py', *BALANCED_SUPPORT),
 }
 
 FIELDS = {
@@ -39,6 +46,8 @@ FIELDS = {
                  "field/polar_river.py", "field/balanced.py", "field/lag.py"],
     "adaptive": [VIKRAM, LUCAS, "field/polar_river.py", "field/nit.py", "field/joca.py",
                  "field/station.py", "examples/tight_aggressive.py"],
+    "exploiters": [ADVIT, LUCAS, VIKRAM, "field/gear_switch.py", "field/squeezer.py",
+                   "field/barreller.py", "field/check_raiser.py"],
     # Copies of real opponents' stats (softer than the real ladder).
     "soft": ["field/joca.py", "field/shover.py", "field/lag.py", "field/nit.py",
              "field/station.py", "field/v1.py", "examples/tight_aggressive.py"],

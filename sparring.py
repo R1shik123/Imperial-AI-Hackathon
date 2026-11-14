@@ -12,12 +12,12 @@ import sys
 from tempfile import NamedTemporaryFile
 from time import monotonic, sleep, time_ns
 
-from bench import FIELDS, HERE, MAX_DECISION_MS, one
+from bench import FIELDS, HERE, MAX_DECISION_MS, OPPONENT_DEPENDENCIES, one
 
 
 INBOX_INTERVAL = 300
 INBOX_LIMIT = 12
-ROTATION = ('adaptive', 'mixed', 'pressure', 'tight')
+ROTATION = ('exploiters', 'adaptive', 'mixed', 'pressure', 'tight')
 
 
 def publish_replay(replay, inbox, session_name):
@@ -83,10 +83,12 @@ def main():
         parser.error('use 1–1,000 hands, nonnegative rounds and interval, at least one replay and a timeout up to 25 ms')
     if not args.bot.is_file():
         parser.error(f'bot file not found: {args.bot}')
+    opponents = {name for field in ROTATION for name in FIELDS[field]}
+    assets = opponents | {dep for name in opponents for dep in OPPONENT_DEPENDENCIES.get(name, ())}
+    for name in sorted(assets):
+        if not Path(HERE, name).is_file():
+            parser.error(f'sparring opponent file not found: {name}')
     lineups = {field: [str(Path(HERE, name)) for name in FIELDS[field]] for field in ROTATION}
-    for path in sorted({path for lineup in lineups.values() for path in lineup}):
-        if not Path(path).is_file():
-            parser.error(f'sparring opponent file not found: {path}')
     inbox = args.inbox.resolve() if args.inbox else None
     if inbox is not None:
         try:

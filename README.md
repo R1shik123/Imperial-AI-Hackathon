@@ -32,7 +32,7 @@ The agent uses the official Imperial interface and the compact preflop, opponent
 
 ## Local testing
 
-The repository includes the Imperial starter engine, example opponents and two published Fullhouse entrants adapted for local sparring. Run the commands from the repository using Python 3.12. [Training guide](TRAINING.md)
+The repository includes the Imperial starter engine, example opponents and three published Fullhouse policies adapted for local sparring. Run the commands from the repository using Python 3.12. [Training guide](TRAINING.md)
 
 ```sh
 python bench.py bot.py --field kit --seats 7 --rounds 4 --seed 9694 --jobs 1

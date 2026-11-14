@@ -1,7 +1,7 @@
 # Imperial AI Hack packaging of Lucas Hsu's Fullhouse finalist bot (v16_squeeze_C_metacap).
 # Upstream: github.com/lucashsu007-create/fullhouse-hackathon-write-up-repo @ 8b98ee3e (MIT licence).
-# Built by packaging/build_lucas_bot.py: eval7 with a stdlib fallback, 10 ms time budgets, Imperial
-# Agent adapter. Strategy code below the shim is upstream except the asserted budget edits.
+# Built by packaging/build_lucas_bot.py: eval7 with a stdlib fallback and an Imperial sparring adapter.
+# The strategy uses its upstream equity budgets.
 #
 # MIT License. Copyright (c) 2026 lucashsu007-create. Permission is hereby granted, free of
 # charge, to any person obtaining a copy of this software and associated documentation files,
@@ -286,8 +286,8 @@ _SUITS = "shdc"
 _RANK_VAL = {r: i for i, r in enumerate(_RANKS, start=2)}     # 2..14
 
 # Equity engine budget. Real cap is 2s/action; we stay well under it.
-_EQ_TIME_BUDGET = 0.0025      # Imperial: 10 ms/decision; the Agent lowers this as the bank drains
-_EQ_MIN_ITERS = 30
+_EQ_TIME_BUDGET = 0.45        # default seconds of wall time for one equity call
+_EQ_MIN_ITERS = 120
 _EQ_MAX_ITERS = 2500
 
 # Street-specific budgets (time_seconds, max_iters). More unknown board cards =>
@@ -639,7 +639,7 @@ def equity_vs_random(hole, board, n_opponents, time_budget=None, rng=None):
 
     # Street-specific convergence effort. Explicit time_budget arg overrides.
     s_time, s_iters = _EQ_STREET_BUDGET.get(need_board, (_EQ_TIME_BUDGET, _EQ_MAX_ITERS))
-    budget = time_budget if time_budget is not None else min(s_time, _EQ_TIME_BUDGET)
+    budget = time_budget if time_budget is not None else s_time
     max_iters = s_iters
 
     wins = ties = 0
@@ -1387,13 +1387,13 @@ def equity_vs_range(hole, board, state, time_budget=None, rng=None):
     # the board filter applied).
     if len(range_strs) == 1 and range_strs[0] != "UNKNOWN":
         eq = _equity_vs_one_range(hole_c, board_c, range_strs[0], rng,
-                                  time_budget=time_budget or _EQ_TIME_BUDGET,
+                                  time_budget=time_budget or 0.30,
                                   board_filter_mode=filter_modes[0])
         return eq
 
     # Multiway (or HU with UNKNOWN mixed in): our own MC.
     return _equity_vs_multi_range(hole_c, board_c, range_strs, rng,
-                                  time_budget=time_budget or _EQ_TIME_BUDGET,
+                                  time_budget=time_budget or 0.30,
                                   board_filter_modes=filter_modes)
 
 
@@ -3672,26 +3672,14 @@ def decide(game_state: dict) -> dict:
 # ---------------------------------------------------------------------------
 # Imperial AI Hack adapter.
 # ---------------------------------------------------------------------------
-_BANK_SECONDS = 10.0
-
-
 class Agent:
     """Imperial interface: on_table_start(info), act(state), on_hand_end(summary)."""
 
-    def __init__(self):
-        self.seat = 0
-        self.spent = 0.0
-        self.hands_left = 1000
-
     def on_table_start(self, info):
-        global _EQ_TIME_BUDGET
         PLAYER_STATS.clear()
         _APPLIED.clear()
         LAST_READ.clear()
         self.seat = info.get('seat', 0)
-        self.hands_left = info.get('hands', 1000) or 1000
-        self.spent = 0.0
-        _EQ_TIME_BUDGET = 0.0025
 
     @staticmethod
     def _view(state, history):
@@ -3713,17 +3701,10 @@ class Agent:
                 'big_blind': state['big_blind'], 'small_blind': state['small_blind']}
 
     def act(self, state):
-        global _EQ_TIME_BUDGET
-        start = time.perf_counter()
-        # Spread what is left of the bank over the hands left (about 1.5 decisions a hand),
-        # never above 2.5 ms per equity call.
-        left = max(0.0, _BANK_SECONDS * 0.85 - self.spent)
-        _EQ_TIME_BUDGET = max(0.0004, min(0.0025, left / max(1, self.hands_left) / 1.5))
         try:
             out = decide(self._view(state, state.get('history') or []))
         except Exception:
             out = None
-        self.spent += time.perf_counter() - start
         if not isinstance(out, dict):
             return {'action': 'check'} if 'check' in state['legal_actions'] else {'action': 'fold'}
         action = out.get('action')
@@ -3743,7 +3724,6 @@ class Agent:
         return {'action': 'check'} if 'check' in state['legal_actions'] else {'action': 'fold'}
 
     def on_hand_end(self, summary):
-        self.hands_left = max(1, self.hands_left - 1)
         history = summary.get('history') or []
         n = len(summary.get('stacks') or []) or len(self._last_players(history))
         players = [{'seat': i, 'bot_id': 'seat%d' % i} for i in range(n)]

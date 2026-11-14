@@ -1,4 +1,4 @@
-"""Build a competition-ready single-file bot from Lucas Hsu's published Fullhouse finalist.
+"""Package Lucas Hsu's published Fullhouse finalist for local sparring.
 
     python3 packaging/build_lucas_bot.py path/to/lucas_bot.py [-o packaging/lucas_bot_packaged.py]
 
@@ -9,9 +9,7 @@ ffa1ac5083482a96b240ce2a3dcff8f329333184f9006231d0c42bbbc877810a (checked below)
 What the build changes, and why:
   1. Use native eval7 where installed. A standard-library shim provides Card, evaluate and
      HandRange on hosts without the extension, so the equity engine still runs.
-  2. Time budgets: the bot was tuned for Fullhouse's 2 s/action (0.2-0.45 s per equity call).
-     Imperial allows 10 ms/decision and 10 s/1,000 hands, so the per-call budget becomes a
-     module global (default 2.5 ms) that the Agent lowers as the round's bank is used up.
+  2. Keep the original equity budgets for the 2-second sparring opponent slot.
   3. An Agent class adapts Imperial's state/history to the bot's Fullhouse-style view, resets
      the bot's module-level opponent stats at each table, and also feeds the full end-of-hand
      history into the stats (upstream only learned from hands it got to act in).
@@ -26,8 +24,8 @@ EXPECTED_SHA = 'ffa1ac5083482a96b240ce2a3dcff8f329333184f9006231d0c42bbbc877810a
 
 HEADER = '''# Imperial AI Hack packaging of Lucas Hsu's Fullhouse finalist bot (v16_squeeze_C_metacap).
 # Upstream: github.com/lucashsu007-create/fullhouse-hackathon-write-up-repo @ 8b98ee3e (MIT licence).
-# Built by packaging/build_lucas_bot.py: eval7 with a stdlib fallback, 10 ms time budgets, Imperial
-# Agent adapter. Strategy code below the shim is upstream except the asserted budget edits.
+# Built by packaging/build_lucas_bot.py: eval7 with a stdlib fallback and an Imperial sparring adapter.
+# The strategy uses its upstream equity budgets.
 #
 # MIT License. Copyright (c) 2026 lucashsu007-create. Permission is hereby granted, free of
 # charge, to any person obtaining a copy of this software and associated documentation files,
@@ -171,26 +169,14 @@ ADAPTER = r'''
 # ---------------------------------------------------------------------------
 # Imperial AI Hack adapter.
 # ---------------------------------------------------------------------------
-_BANK_SECONDS = 10.0
-
-
 class Agent:
     """Imperial interface: on_table_start(info), act(state), on_hand_end(summary)."""
 
-    def __init__(self):
-        self.seat = 0
-        self.spent = 0.0
-        self.hands_left = 1000
-
     def on_table_start(self, info):
-        global _EQ_TIME_BUDGET
         PLAYER_STATS.clear()
         _APPLIED.clear()
         LAST_READ.clear()
         self.seat = info.get('seat', 0)
-        self.hands_left = info.get('hands', 1000) or 1000
-        self.spent = 0.0
-        _EQ_TIME_BUDGET = 0.0025
 
     @staticmethod
     def _view(state, history):
@@ -212,17 +198,10 @@ class Agent:
                 'big_blind': state['big_blind'], 'small_blind': state['small_blind']}
 
     def act(self, state):
-        global _EQ_TIME_BUDGET
-        start = time.perf_counter()
-        # Spread what is left of the bank over the hands left (about 1.5 decisions a hand),
-        # never above 2.5 ms per equity call.
-        left = max(0.0, _BANK_SECONDS * 0.85 - self.spent)
-        _EQ_TIME_BUDGET = max(0.0004, min(0.0025, left / max(1, self.hands_left) / 1.5))
         try:
             out = decide(self._view(state, state.get('history') or []))
         except Exception:
             out = None
-        self.spent += time.perf_counter() - start
         if not isinstance(out, dict):
             return {'action': 'check'} if 'check' in state['legal_actions'] else {'action': 'fold'}
         action = out.get('action')
@@ -242,7 +221,6 @@ class Agent:
         return {'action': 'check'} if 'check' in state['legal_actions'] else {'action': 'fold'}
 
     def on_hand_end(self, summary):
-        self.hands_left = max(1, self.hands_left - 1)
         history = summary.get('history') or []
         n = len(summary.get('stacks') or []) or len(self._last_players(history))
         players = [{'seat': i, 'bot_id': 'seat%d' % i} for i in range(n)]
@@ -265,12 +243,6 @@ EDITS = [
      'try:\n    import eval7\nexcept ImportError:\n    eval7 = _Eval7Shim\n'
      '    EQUITY_BACKEND = "stdlib eval7 shim"\nelse:\n    from importlib.metadata import version\n'
      '    EQUITY_BACKEND = "eval7 " + version("eval7")\n_HAVE_EVAL7 = True\n', 1),
-    ('_EQ_TIME_BUDGET = 0.45        # default seconds of wall time for one equity call',
-     '_EQ_TIME_BUDGET = 0.0025      # Imperial: 10 ms/decision; the Agent lowers this as the bank drains', 1),
-    ('_EQ_MIN_ITERS = 120', '_EQ_MIN_ITERS = 30', 1),
-    ('budget = time_budget if time_budget is not None else s_time',
-     'budget = time_budget if time_budget is not None else min(s_time, _EQ_TIME_BUDGET)', 1),
-    ('time_budget=time_budget or 0.30', 'time_budget=time_budget or _EQ_TIME_BUDGET', 2),
 ]
 
 
