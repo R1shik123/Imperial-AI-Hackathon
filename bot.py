@@ -168,10 +168,26 @@ def action_ranges(state, opponents, profiles):
     return result
 
 
-def current_quality(value, board_rank):
+def board_pair_strength(board):
+    """Return the board's made pair, two pair or trips without its kickers."""
+    ranks = [card % 13 + 1 for card in board]
+    groups = sorted(((ranks.count(rank), rank) for rank in set(ranks)), reverse=True)
+    count, rank = groups[0]
+    if count == 3:
+        return (3 << 20) | (rank << 16)
+    if count == 2 and len(groups) > 1 and groups[1][0] == 2:
+        return (2 << 20) | (rank << 16) | (groups[1][1] << 12)
+    return (1 << 20) | (rank << 16) if count == 2 else 0
+
+
+def current_quality(value, board_rank, board_pairs):
     category = value >> 20
     if value <= board_rank:
         return 0.02
+    if 1 <= category <= 3 and (value & (0xfff000 if category == 2 else 0xff0000)) == board_pairs:
+        # A shared made hand with better kickers is weaker evidence than
+        # making or improving the pair, two pair or trips with a hole card.
+        return 0.14
     if category == 1:
         return 0.30 + (value >> 16 & 15) * 0.026
     return (0.06, 0.40, 0.72, 0.94, 1.06, 1.15, 1.24, 1.30, 1.34)[category]
@@ -185,10 +201,11 @@ def estimate_equity(hole, board, ranges, rng):
     hole_bits = card_bits(hole)
     complete = 5 - len(board)
     board_rank = hand_rank(board_bits) if complete == 0 else -1
+    board_pairs = board_pair_strength(board) if board else 0
     river_rank = hand_rank(board_bits | hole_bits) if complete == 0 else 0
     opponents = len(ranges)
     trials = 105 if opponents <= 2 else 76
-    deadline = perf_counter() + 0.0020
+    deadline = perf_counter() + 0.0015
     equity = 0.0
     ahead = 0.0
     take = rng.sample
@@ -206,7 +223,7 @@ def estimate_equity(hole, board, ranges, rng):
                 mask = CARD_BITS[one] | CARD_BITS[two]
                 accept = max(12, min(100, 77 + (STARTING[one][two] - cutoff) * 2.7))
                 if bias > 0.16 and len(board) >= 3:
-                    quality = current_quality(hand_rank(board_bits | mask), board_rank)
+                    quality = current_quality(hand_rank(board_bits | mask), board_rank, board_pairs)
                     accept = max(7, min(100, accept + 95 * bias * (quality - 0.62)))
                 if draw(100) < accept:
                     break
@@ -380,12 +397,13 @@ class Agent:
         high = max(board_ranks) + 1
         top_pair = category == 1 and (score >> 16 & 15) >= high and score > board_score
         own_strength = score > board_score and (category >= 2 or top_pair)
+        board_pairs = board_pair_strength(board)
+        shared_pair = 1 <= category <= 3 and (score & (0xfff000 if category == 2 else 0xff0000)) == board_pairs
         # A pair on the board is not an extra pair made by our hole cards.
         if category == 2 and len(set(board_ranks)) < len(board_ranks):
             first, second = score >> 16 & 15, score >> 12 & 15
             own_strength = min(first, second) >= high - 2 or first > high
-        if category == 3 and board_ranks.count((score >> 16 & 15) - 1) >= 3:
-            own_strength = False
+        own_strength = own_strength and not shared_pair
 
         button = state['button']
         seat_order = (seat - button - 1) % len(stacks)
@@ -422,7 +440,7 @@ class Agent:
 
         value_threshold = (0.62 if count == 1 else 0.53 if count == 2 else 0.46)
         value_threshold += 0.08 * (river and category < 3) + 0.15 * (fold_rate > 0.64)
-        if (own_strength or (position and category == 1 and score > board_score
+        if (own_strength or (position and category == 1 and not shared_pair and score > board_score
                              and fold_rate < 0.30)) and wins >= value_threshold:
             size = 0.42 if category == 1 and (river or count == 1) else 0.66
             if not river and count >= 2:

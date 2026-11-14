@@ -44,6 +44,8 @@ The three local lineups cover tight value players, selective aggressors, loose p
 
 ### Submitted version
 
+The results in this section are for the bot uploaded as v1. The repository now includes a follow-up fix that distinguishes board-only pairs from pairs improved by a hole card, plus a shorter equity sampling deadline to leave more time for the engine's message handling.
+
 Each result is in big blinds per 100 hands. The scripted lineups used eight 1,000-hand rounds per seed. The official house run used five 1,000-hand rounds.
 
 | Opponents | Hands | bb/100 | Timeouts |
