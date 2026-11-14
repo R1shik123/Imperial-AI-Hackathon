@@ -1,4 +1,4 @@
-"""Run repeatable eight-seat benchmarks with the official Imperial starter kit."""
+"""Run repeatable benchmarks with the official Imperial starter kit."""
 
 import argparse
 import importlib.util
@@ -111,6 +111,7 @@ def main():
     parser.add_argument('--bot', type=Path, default=Path(__file__).with_name('bot.py'))
     parser.add_argument('--rounds', type=int, default=12)
     parser.add_argument('--hands', type=int, default=1000)
+    parser.add_argument('--seats', type=int, choices=(7, 8), default=8)
     parser.add_argument('--seed', type=int, default=37601)
     parser.add_argument('--betting', choices=('no_limit', 'pot_limit', 'fixed_limit'), default='no_limit')
     parser.add_argument('--lineup', choices=tuple(LINEUPS), action='append')
@@ -134,10 +135,10 @@ def main():
         scores, timeouts, errors, bank_out, worst, maximum = [], 0, 0, 0, 0.0, 0.0
         rng = random.Random(args.seed)
         for round_number in range(args.rounds):
-            seat = round_number % 8
+            seat = round_number % args.seats
             styles = list(LINEUPS[lineup])
             rng.shuffle(styles)
-            players = [Opponent(style, rng.randrange(2**32)) for style in styles]
+            players = [Opponent(style, rng.randrange(2**32)) for style in styles[:args.seats - 1]]
             if args.subprocess:
                 player = SubprocessPlayer(args.bot, timeout_ms=10, bank_ms=10000)
             else:
