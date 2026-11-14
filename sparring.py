@@ -45,9 +45,28 @@ def publish_replay(replay, inbox, session_name):
     return destination.name
 
 
+def select_bot(args, round_info):
+    if args.candidate_file is None:
+        return args.bot
+    try:
+        candidate = args.candidate_file.read_text(encoding='utf-8-sig').strip()
+        if candidate:
+            path = Path(HERE) / candidate
+            if path.is_file():
+                return path
+            round_info['candidate_error'] = f'Missing candidate {path.name}. Used the default bot.'
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        round_info['candidate_error'] = f'Could not open candidate file ({exc}). Used the default bot.'
+    return args.bot
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bot', type=Path, default=Path(HERE) / 'bot.py')
+    parser.add_argument('--candidate-file', type=Path,
+                        help='optional text file naming a development bot to use at the next round')
     parser.add_argument('--output', type=Path, default=Path(HERE) / 'training-data' / 'sparring')
     parser.add_argument('--inbox', type=Path, help='send a full replay for review at most every 5 minutes')
     parser.add_argument('--rounds', type=int, default=0, help='stop after this many rounds, or 0 to keep running')
@@ -95,17 +114,18 @@ def main():
             field, seats = fields[played % len(fields)]
             round_info = {'seed': seed, 'field': field, 'seats': seats}
             try:
-                content = args.bot.read_bytes()
+                bot = select_bot(args, round_info)
+                content = bot.read_bytes()
                 if not content or len(content) > 200 * 1024:
                     raise ValueError('the bot must be between 1 byte and 200 KB')
                 digest = sha256(content).hexdigest()
                 snapshot = sources / f'{digest}.py'
                 if not snapshot.is_file():
-                    compile(content, str(args.bot), 'exec')
+                    compile(content, str(bot), 'exec')
                     snapshot.write_bytes(content)
                 lineup = [str(Path(HERE) / name) for name in FIELDS[field][:seats - 1]]
                 round_info.update(bot_sha256=digest)
-                print(f'Starting {seats}-seat {field} round, seed {seed}, bot {digest[:12]}', flush=True)
+                print(f'Starting {seats}-seat {field} round, seed {seed}, bot {digest[:12]} ({bot.name})', flush=True)
                 table = one((str(snapshot), seed, args.hands, args.timeout, lineup, 2000.0, replays))
                 round_info['stats'] = table['CANDIDATE']
                 played += 1
