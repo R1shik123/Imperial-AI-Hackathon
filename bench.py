@@ -18,6 +18,8 @@ sys.path.insert(0, HERE)
 from engine import FixedHandsTable  # noqa: E402
 from engine.players import SubprocessPlayer  # noqa: E402
 
+MAX_DECISION_MS = 25.0
+
 FIELDS = {
     "kit": ["examples/tight_aggressive.py", "examples/starter_bot.py", "examples/calling_station.py",
             "examples/random_bot.py", "examples/tight_aggressive.py", "examples/starter_bot.py",
@@ -107,14 +109,17 @@ def one(args):
     if record is not None:
         path = Path(record) / f'{seed}.json'
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({'seat': candidate_seat, 'players': [label for label, _ in seats],
-                                    'bot_sha256': bot_hash, 'opponent_timeout_ms': opponent_timeout,
-                                    'decision_limit_ms': timeout, 'round_bank_ms': 10000,
-                                    'python': sys.version.split()[0],
-                                    'opponent_sha256': {label: sha256(Path(file).read_bytes()).hexdigest()
-                                                        for label, file in seats if label != 'CANDIDATE'},
-                                    'first_failures': candidate.failures,
-                                    'seed': seed, 'round': out, 'hands': res['log']}), encoding='utf-8')
+        replay = {'seat': candidate_seat, 'players': [label for label, _ in seats],
+                  'bot_sha256': bot_hash, 'opponent_timeout_ms': opponent_timeout,
+                  'decision_limit_ms': timeout, 'round_bank_ms': 10000,
+                  'python': sys.version.split()[0],
+                  'opponent_sha256': {label: sha256(Path(file).read_bytes()).hexdigest()
+                                      for label, file in seats if label != 'CANDIDATE'},
+                  'first_failures': candidate.failures,
+                  'seed': seed, 'round': out, 'hands': res['log']}
+        pending = path.with_suffix('.tmp')
+        pending.write_text(json.dumps(replay), encoding='utf-8')
+        pending.replace(path)
     return out
 
 
@@ -142,8 +147,8 @@ def main():
     ap.add_argument("--hands", type=int, default=1000)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--timeout", type=float, default=10.0)
-    ap.add_argument('--seats', type=int, choices=(7, 8), default=8)
+    ap.add_argument("--timeout", type=float, default=10.0, help='ms per decision (10 for the strict test, up to 25)')
+    ap.add_argument('--seats', type=int, choices=(6, 7, 8), default=8)
     ap.add_argument('--opponent', action='append', default=[], help='bot file to seat, repeatable')
     ap.add_argument('--opponent-timeout', type=float, default=2000, help='opponent decision limit in ms, with no round bank')
     ap.add_argument('--record', type=Path, help='directory for complete local replays and round diagnostics')
@@ -153,8 +158,8 @@ def main():
     a = ap.parse_args()
     if min(a.hands, a.rounds, a.jobs, a.timeout, a.opponent_timeout) <= 0:
         ap.error('rounds, hands, jobs and timing limits must be positive')
-    if a.timeout > 10 or a.hands > 1000:
-        ap.error('candidate runs are limited to 10 ms per decision and 1,000 hands per round')
+    if not a.timeout <= MAX_DECISION_MS or a.hands > 1000:
+        ap.error('candidate runs allow up to 25 ms per decision and 1,000 hands per round')
     for bot in filter(None, (a.bot, a.vs)):
         path = Path(bot)
         if not path.is_file() or path.stat().st_size > 200 * 1024:

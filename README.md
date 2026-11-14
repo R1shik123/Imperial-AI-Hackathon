@@ -1,10 +1,10 @@
 # Imperial AI Hack Poker Bot
 
-`bot.py` is a standalone Python 3.12 agent for the Imperial AI Hack AI Poker Bots track. It targets seven- and eight-player no-limit Texas Hold’em with 100 big blinds per seat, reset every hand. The submission uses Python’s standard library and requires no external APIs, models, or datasets. [Track rules and upload portal](https://imperialaihack.com/pokerbots)
+`bot.py` is a standalone Python 3.12 agent for the Imperial AI Hack AI Poker Bots track. It plays six- to eight-player no-limit Texas Hold’em with 100 big blinds per seat, reset every hand. The submission uses Python’s standard library and requires no external APIs, models, or datasets. [Track rules and upload portal](https://imperialaihack.com/pokerbots)
 
 ## Strategy
 
-- **Preflop.** The policy scores 169 starting-hand classes with opening thresholds for seven and eight seats. It considers position, limpers, reraises, shove size, and opponent raise and fold rates.
+- **Preflop.** The policy scores 169 starting-hand classes with opening thresholds relative to the button. It considers limpers, reraises, shove size, and opponent raise and fold rates.
 - **Postflop.** Public betting history shapes per-seat ranges. A bitboard evaluator scores card-disjoint joint samples and scans legal heads-up river holdings within the deadline. Showdown equity accounts for ties.
 - **Adaptation.** Per-seat estimates track betting opportunities and shown strength by street. In position on a heads-up river, the bot compares checking with two legal bet sizes under different fold, call and raise assumptions.
 - **Runtime.** The bot uses a soft postflop deadline starting at 2.7 ms and narrows the search when its estimated round time grows. Raises stay within the engine’s legal range.
@@ -39,4 +39,4 @@ python bench.py bot.py --field kit --seats 7 --rounds 4 --seed 9694 --jobs 1
 python bench.py bot.py --field mixed --seats 8 --rounds 4 --seed 9795 --jobs 1 --record training-data/mixed-eight
 ```
 
-The runner applies the candidate’s 10 ms decision limit and 10 s round bank. The kit’s random example can vary between repeats. Use the seeded mixed or tight opponents for paired strategy comparisons. [Replay collection and analysis](docs/REPLAY_WORKFLOW.md)
+The runner defaults to a 10 ms decision limit and 10 s round bank. Use `--timeout 25` to match Saturday’s live setting. The kit’s random example can vary between repeats. Use the seeded mixed or tight opponents for paired strategy comparisons. [Replay collection and analysis](docs/REPLAY_WORKFLOW.md)

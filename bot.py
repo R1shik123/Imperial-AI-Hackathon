@@ -1,4 +1,4 @@
-"""Single-file Imperial poker policy for seven- and eight-seat no-limit Hold'em."""
+"""Single-file Imperial poker policy for six- to eight-seat no-limit Hold'em."""
 
 from itertools import combinations
 from random import Random
@@ -104,11 +104,8 @@ def _pf_build_grades():
 
 
 _PF_GRADES = _pf_build_grades()
-# Positions ordered from UTG to button, followed by small and big blind.
-_PF_OPEN = {
-    7: (48, 44, 39, 34, 26, 32, 0),
-    8: (51, 48, 44, 39, 34, 26, 32, 0),
-}
+# Shorter tables drop the earliest positions from this eight-seat order.
+_PF_OPEN = (51, 48, 44, 39, 34, 26, 32, 47)
 _PF_VALUE_3BET = frozenset(('AA', 'KK', 'QQ', 'JJ', 'AKs', 'AKo', 'AQs'))
 _PF_VALUE_4BET = frozenset(('AA', 'KK', 'QQ', 'AKs', 'AKo'))
 _PF_TRAPS = frozenset(('AA', 'KK'))
@@ -148,10 +145,7 @@ def choose_preflop(state, model, rng):
 
     if not raises and max(bets) <= bb:
         limpers = sum(bets[i] == bb and (i - button - 3) % seats != bb_pos for i in opponents)
-        thresholds = _PF_OPEN.get(seats, _PF_OPEN[8])
-        threshold = thresholds[min(position, len(thresholds) - 1)]
-        if position == bb_pos:
-            threshold = 47
+        threshold = _PF_OPEN[position - seats]
         if pending and not limpers and (late or position == sb_pos):
             fold_rate = sum(model[i].preflop_fold_rate for i in pending) / len(pending)
             threshold += max(-5, min(4, (0.60 - fold_rate) * 20))

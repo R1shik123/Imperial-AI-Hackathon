@@ -4,17 +4,12 @@ Use internal matches to compare strategies under matched conditions. Use officia
 
 ## Internal matches
 
-This PowerShell example records a paired run at both table sizes. It uses the starter-kit tight-aggressive bot as the initial reference. Once the new agent has a benchmarked reference, point `--vs` at a frozen copy of that file. Use a new recording directory when repeating a seed.
+This PowerShell example records a paired run at each table size. It uses the starter-kit tight-aggressive bot as the initial reference. To compare revisions, point `--vs` at a frozen copy of the reference file. Use a new recording directory when repeating a seed.
 
 ```powershell
-$lineup = @('--opponent', 'field/joca.py', '--opponent', 'field/shover.py',
-            '--opponent', 'field/lag.py', '--opponent', 'field/nit.py',
-            '--opponent', 'field/station.py', '--opponent', 'examples/tight_aggressive.py')
-foreach ($seats in @(7, 8)) {
-    $opponents = $lineup
-    if ($seats -eq 8) { $opponents += @("--opponent", "examples/calling_station.py") }
+foreach ($seats in @(6, 7, 8)) {
     $replays = "training-data/replay-$seats-s721"
-    py -3.12 bench.py bot.py --vs examples/tight_aggressive.py --seats $seats --rounds 8 --seed 721 --jobs 1 --record $replays @opponents
+    py -3.12 bench.py bot.py --vs examples/tight_aggressive.py --field tight --seats $seats --rounds 8 --seed 721 --jobs 1 --record $replays
     if ($LASTEXITCODE -ne 0) { break }
     py -3.12 analyze_training.py "$replays/candidate" --river-responses
     py -3.12 analyze_training.py "$replays/baseline" --river-responses
@@ -22,7 +17,9 @@ foreach ($seats in @(7, 8)) {
 }
 ```
 
-Archive both arms and their manifests. Verify that each pair has the same deal, seat assignments, starting stacks and shared board prefix. A hand can end before the full board is dealt. Keep each opponent policy fixed and reset its memory at the start of a round. Keep random seeds reproducible when the policy permits. Use fresh seeds and a lineup excluded from tuning for confirmation. Estimate uncertainty across independent paired rounds, since a player can adapt across the hands within a round. Report seven- and eight-seat results and timing failures separately. [ACPC duplicate-deal method](https://onlinelibrary.wiley.com/doi/abs/10.1609/aimag.v34i2.2474)
+Archive both arms and their manifests. Verify that each pair has the same deal, seat assignments, starting stacks and shared board prefix. A hand can end before the full board is dealt. Keep each opponent policy fixed and reset its memory at the start of a round. Use fresh seeds and a lineup excluded from tuning for confirmation. Estimate uncertainty across independent paired rounds, since a player can adapt across the hands within a round. Report results and timing failures by table size. Set up the published finalist before running the tight field. [Training setup](../TRAINING.md) · [ACPC duplicate-deal method](https://onlinelibrary.wiley.com/doi/abs/10.1609/aimag.v34i2.2474)
+
+For ongoing collection, run `sparring.py` and pass the printed session’s `replays` directory to the analyzer. Each round records the tested source hash and the dealer’s full cards.
 
 ## Official Imperial rounds
 
@@ -30,10 +27,10 @@ Copy the team data token from **Your table’s data** and enter it at the downlo
 
 ```powershell
 py -3.12 fetch_hands.py
-py -3.12 analyze_training.py hands --river-responses --largest-losses 10
+py -3.12 analyze_training.py hands --river-responses --river-calls --largest-losses 10 --largest-wins 10
 ```
 
-Pass specific JSON files or directories of selected rounds to compare a single bot version, stage, or seat count. The report checks recorded chip movements and visible card uniqueness. It shows chip results, action frequencies and losses with hand identifiers. The river-response report scores pooled, seat and bet-size forecasts on non-all-in heads-up opening bets using earlier hands in each round. Compare Brier score and log loss on later rounds with the model fixed. A forecast improvement needs its own chip-profit test.
+Pass specific JSON files or directories of selected rounds to compare a single bot version, stage, or seat count. The report checks recorded chip movements and visible card uniqueness. It shows chip results, action frequencies and hand identifiers. The river-response report scores pooled, seat-specific, discrete and interpolated bet-size forecasts on non-all-in heads-up opening bets using earlier hands in each round. The river-call report shows actual payouts less the cost of calling when the hero faced a first river wager and had no later decision. The samples are selected by the bot’s policy. Use paired play to measure the effect of a strategy change.
 
 ## Data to preserve
 

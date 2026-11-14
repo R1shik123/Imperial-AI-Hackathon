@@ -1,6 +1,6 @@
 # Ladder-format training
 
-Use the official Imperial engine for final comparisons. `bench.py` seats our Python bot in a separate runner with a 10 ms decision timeout and 10 s round bank by default. The sparring opponents use their own subprocesses, with up to 2 s per decision by default and no round bank. Both sides play the same seven- or eight-seat no-limit game at 10/20 with 2,000 chips reset every hand. The local runner checks timing and protocol behavior. Imperial’s hosted sandbox remains the reference for production isolation.
+Use the official Imperial engine for final comparisons. `bench.py` seats our Python bot in a separate runner with a strict 10 ms decision timeout and a 10 s round bank by default. The live portal announced 25 ms during Saturday’s ladder. Use `--timeout 25` to match that setting. Sparring opponents get up to 2 s per decision by default with no round bank. Both sides play no-limit at 10/20 with 2,000 chips reset every hand. We test six to eight seats because the live ladder also dealt six-seat tables. [Imperial ladder rules](https://imperialaihack.com/pokerbots#rules)
 
 ## Published Fullhouse finalist
 
@@ -19,7 +19,15 @@ py -3.12 bench.py bot.py --field mixed --seats 8 --rounds 8 --jobs 1 --record tr
 py -3.12 analyze_training.py training-data/ladder-eight/candidate
 ```
 
-Use `--seats 7` for the other ladder size. Repeat `--opponent` to control the field, with any empty seats filled by the bundled opponents. Use `--vs path/to/baseline.py` to compare both versions on the same seats and deal seeds. Review the biggest losses alongside their action lines and check timeouts, errors, bank fallbacks and normalized actions before comparing scores. A small sample is useful for finding hands to inspect. Confirm strategy changes with fresh seeds and additional lineups.
+Use `--seats 6`, `7` or `8` to select a table size. Repeat `--opponent` to control the field, with any empty seats filled by the bundled opponents. Use `--vs path/to/baseline.py` to compare versions on the same seats and deal seeds. Review the biggest losses alongside their actions and the timing and legality counters. Confirm strategy changes with fresh seeds and additional lineups.
+
+### Continuous local sparring
+
+```powershell
+py -3.12 sparring.py
+```
+
+The command starts a mixed or tight 1,000-hand round at each table size in rotation. It loads and hashes the current bot once per round, so each replay corresponds to the file that played. The session keeps round summaries and the 32 latest full replays under `training-data/sparring/`. Run `analyze_training.py` on that session’s `replays` folder. Press Ctrl+C in the foreground or create a file named `stop` in the printed session directory to finish the current round and exit.
 
 ## Hosted platforms
 
@@ -41,7 +49,7 @@ Generated replays and downloaded sparring code live under ignored `training-data
 Open **Your results → Hands → Download all hands** and save the JSON files under the ignored `hands/` directory. `fetch_hands.py` can retrieve them with the team’s read token and add missed-decision counters and bot version.
 
 ```powershell
-py -3.12 analyze_training.py hands --river-responses --largest-losses 8
+py -3.12 analyze_training.py hands --river-responses --river-calls --largest-losses 8
 ```
 
 The analyzer also reads local dealer logs and hosted Arena decision logs. Review positions separately when comparing table sizes. [First 13,000 official hands](docs/LADDER_REPLAYS.md)
