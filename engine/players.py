@@ -115,13 +115,14 @@ class SubprocessPlayer:
     def _reader(cls, stream, lines):
         while True:
             line = stream.readline(cls.MAX_LINE + 1)
+            received_at = time.perf_counter()
             if not line:
                 break
             if len(line) > cls.MAX_LINE or lines.qsize() > 1000:
-                lines.put(b"__flood__")  # bot is spamming the protocol: treat as dead
+                lines.put((b"__flood__", received_at))  # bot is spamming the protocol
                 break
-            lines.put(line)
-        lines.put(None)  # end of output: the bot process exited
+            lines.put((line, received_at))
+        lines.put((None, received_at))  # end of output: the bot process exited
 
     MAX_PENDING = 2000  # messages a bot may leave unread before it's cut off
 
@@ -153,11 +154,9 @@ class SubprocessPlayer:
             return False
 
     def _readline(self, deadline):
-        remaining = deadline - time.perf_counter()
-        if remaining <= 0:
-            return None
+        remaining = max(0.0, deadline - time.perf_counter())
         try:
-            line = self.lines.get(timeout=remaining)
+            line, received_at = self.lines.get(timeout=remaining)
         except queue.Empty:
             return None
         if line == b"__flood__":
@@ -165,29 +164,35 @@ class SubprocessPlayer:
             line = None
         if line is None:
             self.dead = True
-        return line
+            return None
+        # Queue.get may return after its timeout if the dealer thread was
+        # descheduled. Use when the reader obtained the complete line.
+        if received_at > deadline:
+            return None
+        return line, received_at
 
     def _wait_for(self, want_id, deadline):
-        """Return the reply with id `want_id`, skipping stale late replies."""
+        """Return the reply and its receipt time, skipping stale replies."""
         while True:
-            line = self._readline(deadline)
-            if line is None:
-                return None
+            received = self._readline(deadline)
+            if received is None:
+                return None, None
+            line, received_at = received
             try:
                 msg = json.loads(line)
             except ValueError:
                 continue
             if msg.get("type") == "load_error":
-                return msg
+                return msg, received_at
             if msg.get("id") == want_id or (want_id is None and msg.get("type") == "loaded"):
-                return msg
+                return msg, received_at
 
     # ------------------------------------------------------- engine hooks
     def start_table(self, seat, info):
         self.load_error = None
         if self.proc is None:
             self._spawn()
-            msg = self._wait_for(None, time.perf_counter() + self.setup_timeout)
+            msg, _ = self._wait_for(None, time.perf_counter() + self.setup_timeout)
             if msg is None or msg.get("type") != "loaded":
                 self.dead = True
                 text = (msg or {}).get("error") or "Bot did not load within %.0fs" % self.setup_timeout
@@ -197,7 +202,7 @@ class SubprocessPlayer:
         self.next_id += 1
         if not self._send({"id": self.next_id, "type": "new_table", "info": info}):
             return
-        msg = self._wait_for(self.next_id, time.perf_counter() + self.setup_timeout)
+        msg, _ = self._wait_for(self.next_id, time.perf_counter() + self.setup_timeout)
         if msg is None or msg.get("type") != "ready":
             self.dead = True
             text = (msg or {}).get("error") or "Agent() did not start within %.0fs" % self.setup_timeout
@@ -218,10 +223,11 @@ class SubprocessPlayer:
         t0 = time.perf_counter()
         if not self._send({"id": self.next_id, "type": "act", "state": state}):
             return None
-        msg = self._wait_for(self.next_id, t0 + limit)
-        spent = time.perf_counter() - t0
+        msg, received_at = self._wait_for(self.next_id, t0 + limit)
+        finished_at = received_at if received_at is not None else time.perf_counter()
+        spent = max(0.0, min(finished_at - t0, limit))
         if self.bank is not None:
-            self.bank -= min(spent, limit)
+            self.bank -= spent
         ms = spent * 1000
         self.stats.total_ms += ms
         self.stats.max_ms = max(self.stats.max_ms, ms)
