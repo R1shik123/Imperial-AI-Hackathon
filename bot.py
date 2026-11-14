@@ -447,7 +447,7 @@ class Agent:
         limpers = sum(event['action'] == 'call' for event in state['history']) if not raises else 0
 
         if not raises:
-            opening = 34 + 5 * max(0, left - 2) if len(stacks) > 2 else 24
+            opening = 22 + 4 * max(0, left - 2) if len(stacks) > 2 else 24
             if left == 1 and len(stacks) > 2:
                 opening = 32
             if call == 0:
@@ -508,7 +508,7 @@ class Agent:
             multiplier = 3.1 + 0.45 * (left <= 1) + 0.75 * callers
             return raise_to(state, current * multiplier)
         in_big_blind = bets[seat] >= bb and call == current - bb
-        threshold = 55 + early + min(16, (price - 2) * 3) - loose
+        threshold = 49 + early + min(16, (price - 2) * 3) - loose
         threshold -= 9 * in_big_blind + 4 * (left in (2, 3)) + 3 * min(2, callers)
         set_mine = pocket and price <= 4.5 and (in_big_blind or left in (1, 2, 3) or callers >= 2)
         if score >= threshold or set_mine:
@@ -581,7 +581,7 @@ class Agent:
         if not can_raise:
             return CHECK
 
-        value_threshold = (0.62 if count == 1 else 0.53 if count == 2 else 0.46)
+        value_threshold = (0.54 if count == 1 else 0.45 if count == 2 else 0.38)
         value_threshold += 0.08 * (river and category < 3) + 0.15 * (fold_rate > 0.64)
         if (own_strength or (position and category == 1 and not shared_pair and score > board_score
                              and fold_rate < 0.30)) and wins >= value_threshold:

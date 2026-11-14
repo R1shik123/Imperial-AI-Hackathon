@@ -17,8 +17,14 @@ sys.path.insert(0, HERE)
 from engine import FixedHandsTable  # noqa: E402
 from engine.players import SubprocessPlayer  # noqa: E402
 
-FIELD = ["field/joca.py", "field/shover.py", "field/lag.py", "field/nit.py",
-         "field/station.py", "field/v1.py", "examples/tight_aggressive.py"]
+FIELDS = {
+    # Copies of real opponents' stats (softer than the real ladder).
+    "soft": ["field/joca.py", "field/shover.py", "field/lag.py", "field/nit.py",
+             "field/station.py", "field/v1.py", "examples/tight_aggressive.py"],
+    # Mostly competent bots: guards against gains that only beat weak copies.
+    "tough": ["field/v1.py", "field/v2.py", "field/v2b.py", "field/shover.py",
+              "field/nit.py", "field/station.py", "examples/tight_aggressive.py"],
+}
 
 
 class CandidatePlayer(SubprocessPlayer):
@@ -100,13 +106,15 @@ def main():
     ap.add_argument('--opponent', action='append', default=[], help='bot file to seat, repeatable')
     ap.add_argument('--opponent-timeout', type=float, default=2000, help='opponent decision limit in ms, with no round bank')
     ap.add_argument('--record', type=Path, help='directory for complete local replays and round diagnostics')
+    ap.add_argument("--field", choices=sorted(FIELDS), default="soft",
+                    help="bundled opponents that fill seats not set with --opponent")
     ap.add_argument("--vs", help="second bot: report the paired per-round difference")
     a = ap.parse_args()
     if min(a.hands, a.rounds, a.jobs, a.timeout, a.opponent_timeout) <= 0:
         ap.error('rounds, hands, jobs and timing limits must be positive')
     if len(a.opponent) >= a.seats:
         ap.error('leave one seat for the candidate')
-    lineup = a.opponent + [os.path.join(HERE, f) for f in FIELD]
+    lineup = a.opponent + [os.path.join(HERE, f) for f in FIELDS[a.field]]
     a.lineup = [os.path.abspath(p) for p in lineup[:a.seats - 1]]
     if a.vs:
         return paired(a)
@@ -134,8 +142,8 @@ def paired(a):
         rows[label] = candidate_scores(results)
     d = [x - y for x, y in zip(rows['candidate'], rows['baseline'])]
     se = statistics.stdev(d) / len(d) ** 0.5 if len(d) > 1 else float('nan')
-    print("%s %+.1f   %s %+.1f   diff %+.1f bb/100 (std err %.1f, %d rounds)" % (
-        a.bot, statistics.mean(rows['candidate']), a.vs, statistics.mean(rows['baseline']),
+    print("[%s] %s %+.1f   %s %+.1f   diff %+.1f bb/100 (std err %.1f, %d rounds)" % (
+        a.field, a.bot, statistics.mean(rows['candidate']), a.vs, statistics.mean(rows['baseline']),
         statistics.mean(d), se, len(d)))
 
 
