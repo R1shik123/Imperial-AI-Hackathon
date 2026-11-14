@@ -45,7 +45,8 @@ def parse_hand(hand, hero):
     button = hand['button']
     contrib = [0] * n
     bets = [0] * n
-    folded = set()
+    folded = {i for i, stack in enumerate(stacks) if stack == 0}
+    checked = set()
     street, level, raises, board = 0, 0, 0, []
     last_frac = 0.0         # last raise increment / pot the raiser faced (bot's size_bucket input)
     aggressor = None        # last raiser on the current street
@@ -55,6 +56,7 @@ def parse_hand(hand, hero):
     big = [0] * n           # bitmask of postflop streets with a raise increment >= 0.5 x pot faced
     lines = [[] for _ in range(n)]  # per-seat list of (street, action, price)
     decisions = []
+    awards = [0] * n
     order = lambda s: (s - button - 1) % n  # postflop acting order
     for ev in hand['events']:
         kind = ev[0]
@@ -62,6 +64,7 @@ def parse_hand(hand, hero):
             street = STREET[ev[1]]
             board = ev[2]
             bets = [0] * n
+            checked.clear()
             level = raises = 0
             last_frac = 0.0
             aggressor = None
@@ -72,10 +75,21 @@ def parse_hand(hand, hero):
             contrib[seat] += amt
             level = max(level, bets[seat])
             continue
+        if kind == 'refund':
+            seat, amt = ev[1:3]
+            bets[seat] -= amt
+            contrib[seat] -= amt
+            level = max(bets)
+            continue
+        if kind == 'win':
+            seat, amt = ev[1:3]
+            awards[seat] += amt
+            continue
         if kind != 'act':
             continue
         seat, action, amt = ev[1], ev[2], ev[3]
-        due = level - bets[seat]
+        stack = stacks[seat] - contrib[seat]
+        due = min(stack, level - bets[seat])
         pot = sum(contrib)
         live = [s for s in range(n) if s not in folded]
         can_act = [s for s in live if contrib[s] < stacks[s]]
@@ -83,8 +97,8 @@ def parse_hand(hand, hero):
             'seat': seat, 'street': street, 'action': action, 'due': due, 'pot': pot,
             'raises': raises, 'level': level, 'invested_street': bets[seat],
             'n_live': len(live), 'in_position': all(order(s) <= order(seat) for s in can_act),
-            'stack': stacks[seat] - contrib[seat],
-            'eff_stack': min(stacks[seat] - contrib[seat],
+            'checked_before': seat in checked, 'stack': stack,
+            'eff_stack': min(stack,
                              max((stacks[s] - contrib[s] for s in live if s != seat), default=0)),
             'aggressor': aggressor, 'pre_aggressor': pre_aggressor, 'bet_frac': last_frac,
             'board': list(board), 'texture': texture(board), 'hero': seat == hero,
@@ -94,6 +108,7 @@ def parse_hand(hand, hero):
             lines[seat].append((street, 'fold', 0.0))
             continue
         if action == 'check':
+            checked.add(seat)
             lines[seat].append((street, 'check', 0.0))
             continue
         if action == 'call':
@@ -115,7 +130,9 @@ def parse_hand(hand, hero):
         bets[seat] += added
         contrib[seat] += added
         level = max(level, bets[seat])
-    shown = {int(s): c for s, c in hand['hole'].items() if int(s) != hero}
+    if [award - paid for award, paid in zip(awards, contrib)] != hand['results'] or sum(awards) != sum(contrib):
+        raise ValueError(f"Hand {hand['n']} results disagree with bets, refunds and payouts")
+    shown = {int(s): hand['hole'][s] for s in hand['showdown'] if int(s) != hero}
     final_board = hand['board']
     tiers = {s: shown_tier(c, final_board) for s, c in shown.items() if len(final_board) >= 3}
     return {
@@ -129,9 +146,10 @@ def parse_hand(hand, hero):
 def load_rounds(folder='hands'):
     rounds = []
     for path in sorted(glob.glob(os.path.join(folder, '*.json'))):
-        data = json.load(open(path))
+        with open(path, encoding='utf-8-sig') as replay:
+            data = json.load(replay)
         hero = data['seat']
-        meta = data['round']
+        meta = data.get('round') or {}
         rounds.append({
             'ref': data['ref'], 'hero': hero, 'players': data['players'],
             'version': meta.get('version'), 'bb100': meta.get('bb100'),

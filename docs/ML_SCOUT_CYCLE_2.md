@@ -2,6 +2,19 @@
 
 For Ishan. This is research and a spec only: bot.py is untouched.
 
+## Independent check on later ladder rounds
+
+The frozen kernel was scored on Saturday rounds 34–38, after its training window. The replay parser now accounts for refunds and verifies recorded chip changes, and the online adjustment only uses completed prior hands. The existing sized Bayesian estimate is the comparison. Run `python research_modules/fold_holdout.py hands --through-round 38` to reproduce the check. The starter-kit hand-end callback omits the button and starting stacks for individual seats. The candidate derives postflop order from the posted small blind and enables updates only on fixed-stack no-limit tables.
+
+| Scope | Decisions | Existing log loss | Frozen kernel | Kernel with seat offset |
+| --- | ---: | ---: | ---: | ---: |
+| All opponent responses | 3,616 | 0.6662 | 0.5943 | 0.5812 |
+| Heads-up river responses to our bets | 68 | 0.6555 | 0.5150 | 0.4981 |
+| Heads-up river responses after opponent checked | 25 | 0.6454 | 0.4702 | 0.4627 |
+| Heads-up flop and turn responses after opponent checked | 58 | 0.6571 | 0.6172 | 0.5779 |
+
+The 25 river-sizing observations are a small sample selected by the previous policy. They can compare predictions on bets that actually occurred. They give limited evidence about how the field would answer different sizes or previously skipped bets. The first chip-EV candidate changes only heads-up river sizing. It mixes the model forecast with the current estimate, caps the probability change at 15 points, and retains the existing raise model and pessimistic scenario. Its online features matched the offline feature reconstruction on the first 120 hands of round 37. The separate flop and turn stab proposal needs its own trial. [Candidate builder](../research_modules/build_river_fold_candidate.py)
+
 - **Data:** all 44 of our ladder rounds (44,000 hands), downloaded with `fetch_hands.py` into the ignored `hands/` folder.
 - **Code (stdlib only):**
   - `research_modules/replay_dataset.py`: replay parser; checks chip conservation, 0 mismatches.
