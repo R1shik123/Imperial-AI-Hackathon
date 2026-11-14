@@ -40,3 +40,19 @@ python benchmark.py KIT --rounds 8 --seed 37601 --subprocess
 The official simulator uses unseeded randomness inside its random house bots even when the deal seed is fixed. `benchmark.py` uses seeded scripted opponents and rotates the hero seat. It also checks the ordering and ties of 15,000 five- to seven-card hands against the official evaluator. The subprocess option includes the official 10 ms decision limit and 10 s round bank. Remove it for faster iteration, with elapsed time measured inside the agent’s call.
 
 The three local lineups cover tight value players, selective aggressors, loose players, frequent bluffers, and a calling station. These lineups offer a reproducible stress test. Their scores do not estimate how the bot will fare against the event field.
+
+### Submitted version
+
+Each result is in big blinds per 100 hands. The scripted lineups used eight 1,000-hand rounds per seed. The official house run used five 1,000-hand rounds.
+
+| Opponents | Hands | bb/100 | Timeouts |
+| --- | ---: | ---: | ---: |
+| Official house bots | 5,000 | +506.2 | 1 |
+| Mixed, seed 37601 | 8,000 | +316.9 | 0 |
+| Tight, seed 37601 | 8,000 | −9.7 | 0 |
+| Loose and aggressive, seed 37601 | 8,000 | +491.9 | 0 |
+| Mixed, seed 492763 | 8,000 | +273.2 | 0 |
+| Tight, seed 492763 | 8,000 | −21.5 | 1 |
+| Loose and aggressive, seed 492763 | 8,000 | +521.3 | 0 |
+
+The runs produced zero bot errors and zero exhausted time banks. The longest round used 2.0 seconds of the 10-second allowance in the official simulator. The two tight-lineup samples both lost chips, with round-level standard errors of 13.4 and 11.3 bb/100 respectively.
