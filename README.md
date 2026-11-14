@@ -15,7 +15,7 @@ Results below come from different fields, stack depths, rule sets, and evaluatio
 
 | Bot or repository | Published or self-reported result | Strategy examined |
 | --- | --- | --- |
-| DecisionHoldem | Authors report over **+73 bb/100** vs Slumbot across about 20,000 hands and over **+70 bb/100** vs OpenStack across about 2,000 hands. | Blueprint with depth-limited solving and plausible opponent ranges. [Paper](https://arxiv.org/abs/2201.11580) · [GitHub mirror](https://github.com/DongdongBai/DecisionHoldem-1) |
+| DecisionHoldem | Authors report over **+73 bb/100** vs Slumbot across about 20,000 hands and over **+70 bb/100** vs OpenStack across about 2,000 hands. | Blueprint with depth-limited solving and plausible opponent ranges. [Paper](https://arxiv.org/abs/2201.11580) · [GitHub](https://github.com/AI-Decision/DecisionHoldem) |
 | GTO Wizard / Ruse | **+19.4 ± 4.1 bb/100** vs Slumbot, reported by the authors. | Runtime solving and a standardized external benchmark. [Benchmark paper](https://arxiv.org/abs/2603.23660) |
 | AlphaHoldem | **+11.16 ± 1.61 bb/100** vs Slumbot across 100,000 hands. | Lightweight learned policy trained through diverse self-play. [AAAI paper](https://ojs.aaai.org/index.php/AAAI/article/view/20394) |
 | ReBeL | **+4.5 ± 0.5 bb/100** vs Slumbot. The paper reports one standard deviation. | Self-play reinforcement learning plus public-belief search. The public implementation covers Liar’s Dice. [Paper](https://arxiv.org/abs/2007.13544) · [GitHub](https://github.com/facebookresearch/rebel) |
