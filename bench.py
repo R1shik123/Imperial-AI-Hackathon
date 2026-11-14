@@ -6,6 +6,7 @@ Uses the same seeds every run, so two candidate bots see identical cards and sea
 """
 import argparse
 import json
+from hashlib import sha256
 from pathlib import Path
 import os
 import random
@@ -73,6 +74,7 @@ def one(args):
         path.parent.mkdir(parents=True, exist_ok=True)
         candidate_seat = next(i for i, (name, _) in enumerate(seats) if name == 'CANDIDATE')
         path.write_text(json.dumps({'seat': candidate_seat, 'players': [label for label, _ in seats],
+                                    'bot_sha256': sha256(Path(cand).read_bytes()).hexdigest(),
                                     'seed': seed, 'round': out, 'hands': res['log']}), encoding='utf-8')
     return out
 
@@ -112,6 +114,12 @@ def main():
     a = ap.parse_args()
     if min(a.hands, a.rounds, a.jobs, a.timeout, a.opponent_timeout) <= 0:
         ap.error('rounds, hands, jobs and timing limits must be positive')
+    if a.timeout > 10 or a.hands > 1000:
+        ap.error('candidate runs are limited to 10 ms per decision and 1,000 hands per round')
+    for bot in filter(None, (a.bot, a.vs)):
+        path = Path(bot)
+        if not path.is_file() or path.stat().st_size > 200 * 1024:
+            ap.error(f'{bot} must be a bot file no larger than 200 KB')
     if len(a.opponent) >= a.seats:
         ap.error('leave one seat for the candidate')
     lineup = a.opponent + [os.path.join(HERE, f) for f in FIELDS[a.field]]

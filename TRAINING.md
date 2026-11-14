@@ -23,7 +23,14 @@ Use `--seats 7` for the other ladder size. Repeat `--opponent` to control the fi
 
 ## Hosted platforms
 
-AI Poker Arena offers 7/8-seat built-in opponents. Start new one-hand practice matches to enforce per-hand stack resets. Keep our bot process across the batch to retain its learning and share its round bank. A hosted opponent begins each match fresh, so evaluate opponent adaptation in the local 1,000-hand runner. [AI Poker Arena protocol](https://aipokerstar.com/api/docs)
+AI Poker Arena offers 7/8-seat built-in opponents. The driver starts seeded, unranked one-hand matches to enforce 100 BB stack resets and rotates the lineup through positions. It sends actions from the local Python runner. Our bot file and its decision bank stay local, and the driver retains the agent across the batch. The server’s explicit memory mechanism can carry opponent-model observations between matches. Other hosted state is match-scoped, so use the local 1,000-hand runner to assess full-round adaptation. [AI Poker Arena protocol](https://aipokerstar.com/api/docs)
+
+```powershell
+py -3.12 arena_training.py bot.py --seats 7 --hands 8 --seed 741
+py -3.12 arena_training.py bot.py --vs training-data/v2_baseline.py --seats 8 --hands 8 --seed 742
+```
+
+The hosted driver exports each hero decision, the settled hand summary, and a batch health report. Long comparisons are faster locally. Use small hosted batches to verify the API, compare responses to a specific policy, or collect hands for review.
 
 Open Poker’s public and private competitions are six-max. Its public tables carry stacks across hands. Use it as a separate six-seat benchmark if that format is wanted. [Open Poker game rules](https://docs.openpoker.ai/platform/game-rules/) · [Private competitions](https://docs.openpoker.ai/compete/private-competitions/)
 
