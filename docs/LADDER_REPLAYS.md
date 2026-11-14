@@ -1,5 +1,50 @@
 # Imperial ladder replay findings
 
+## Current architecture, Saturday rounds 13–27
+
+The first-party v4 build (`547baadf2639`) played rounds 13–21. The v5 build (`ce420ff4555f`) fixed position indexing at six seats and first played round 22. V5’s first six rounds were all seven-seat tables, where the position thresholds are identical to v4. The lineups and deals vary between rounds. [Imperial results](https://imperialaihack.com/pokerbots#team)
+
+| Round | Bot | Seats | Chips | bb/100 | Misses |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 13–21 total | v4 | 6/7 | +4,092 | +2.3 | 2 |
+| 22 | v5 | 7 | +5,550 | +27.8 | 0 |
+| 23 | v5 | 7 | −6,438 | −32.2 | 0 |
+| 24 | v5 | 7 | −4,918 | −24.6 | 0 |
+| 25 | v5 | 7 | −6,796 | −34.0 | 0 |
+| 26 | v5 | 7 | +1,994 | +10.0 | 0 |
+| 27 | v5 | 7 | −10,305 | −51.5 | 1 |
+| 22–27 total | v5 | 7 | −20,913 | −17.4 | 1 |
+
+### What drove the losses
+
+- **The biggest repeatable concern is postflop range calibration.** In round 23, hands 400 and 867 called over 97 BB against flop wagers above 13 times the prior pot. Against the actual shown opponents, the calls had about 28% and 23% showdown share and required about 48%. Round 24 hand 821 called 97.5 BB with two overcards and no heart on a three-heart board with two opponents. Actual showdown share against the two revealed hands was zero. Round 25 hand 197 had about 24% share against the shown hand and called 97.5 BB at a 49% price. These calculations enumerate future community cards conditional on the seats’ shown pockets. The bot had to estimate the full wagering range at the time.
+- **Strong hands also paid off sizable bets.** Round 25 hand 493 called a 1.90-pot flop raise with top pair and about 62% share against a shown flush draw at a 40% price, winning 115.3 BB. In round 22, king overpairs on a paired board won 134.6 BB in hand 901. In round 24, ace-kicker trips won 105.5 BB in hand 810. These hands guard against a blanket rule for big pots or paired boards.
+- **The issue extends beyond the river.** Round 25 hand 58 called 57.4 BB on the turn with kings against a made straight on a connected board. The share against the revealed hand was about 5% at a 29% price. In round 27 hand 118, the bot called twice for 69.2 BB total with tens on an ace-high board before making a river call that cost 22.4 BB at an 11% price. Diagnose the earlier decisions first. Round 27 hand 150 supplies another very large turn call to investigate. Round 27 also won three pots of at least 109.5 BB with preflop premiums, and no other round in the v5 sample reported a missed decision.
+- **Bounds on the findings.** Terminal river calls at prices above 30% lost 10,987 chips across 36 calls in v4, then gained 2,517 chips across 10 calls in v5. Cheaper v5 calls lost 3,485 chips across 67. The recorded hands were selected by our policy and a few large pots move these totals substantially. Prioritize the range model for specific lines in paired tests, including large wins that a tighter policy could forfeit.
+
+### Internal validation
+
+These 101 local 1,000-hand rounds used the v5 source under the 25 ms decision limit. One published Fullhouse finalist and several scripted profiles filled the table. The mixed eight-seat field adds a calling station, which makes its absolute score a poor ladder proxy. Report uncertainty across rounds and use matched field comparisons to promote changes.
+
+| Field | Seats | Hands | bb/100 ± round SE | Timeouts |
+| --- | ---: | ---: | ---: | ---: |
+| Mixed | 6 | 17,000 | +63.3 ± 13.0 | 0 |
+| Mixed | 7 | 17,000 | +65.6 ± 10.9 | 0 |
+| Mixed | 8 | 17,000 | +252.5 ± 22.2 | 2 |
+| Tight | 6 | 17,000 | +10.0 ± 7.4 | 0 |
+| Tight | 7 | 17,000 | +9.2 ± 7.1 | 0 |
+| Tight | 8 | 16,000 | +20.2 ± 5.8 | 1 |
+
+The 101 rounds had zero errors, illegal actions or exhausted banks. The highest round usage was 1.75 s of the 10 s bank. In paired six-seat games versus v4, the indexing fix gained +7.5 ± 7.8 bb/100 against the mixed field (6,000 hands per arm, strict 10 ms) and lost −4.2 ± 2.7 against the tight field (8,000 per arm, 25 ms). These estimates describe the chosen opponents and seeds. The position regression checks BTN, CO and SB across all three table sizes. [Local testing](../TRAINING.md) · [Replay review queue](REPLAY_WORKFLOW.md)
+
+### Research integration
+
+The research toolkit’s pseudo-harmonic bet-size interpolation runs in replay forecasting. Across the nine v4 rounds, the smoothed seat-and-size forecasts had Brier score 0.5301 and log loss 0.8904 over 614 responses. Seat-only shrinkage scored 0.5309 and 0.8835. The two metrics point in different directions. The current bot already shrinks opponent estimates and keeps a broad component in its range weights. Keep interpolation and new prediction models in the analysis pipeline until changes improve paired chip results. A 60/40 review queue now combines real results with samples from continuous sparring. [Toolkit handoff](../research_modules/HANDOFF.md)
+
+The latest feature research motivated a standalone pilot for a pot-sized river shove with exclusive nuts. The pilot required heads-up play, position, a check to us and a full-card proof that no opponent holding could tie or win. It fired in one of 249 checked-to local spots across 16,000 candidate hands. Both the baseline bet and the shove were called, and the shove gained 91 chips. None of 237 comparable ladder decisions through round 26 qualified. Aggregate local differences were −7.6 ± 3.7 (tight six), −10.5 ± 5.2 (mixed seven), −7.1 ± 4.3 (tight eight) and −37.4 ± 27.9 (mixed eight) bb/100, four paired rounds each. Those differences cannot be attributed to the single changed action. Under a fixed clock, the arms produced identical action histories for 480 control hands. Opportunity density and live performance evidence were too low to deploy the rule. [Features review](OPEN_SOURCE_BOT_FEATURES.md)
+
+## Historical practice and opening rounds
+
 This sample covers team practice rounds 7–17 and counted Saturday rounds 1–2 on 14 November 2026. It contains 13,000 hands and covers different opponent lineups and versions. One v1 practice round had six seats. The portal reports missed decisions for a whole round. A replay describes the actions that were played and does not identify which actions were dealer fallbacks.
 
 | Version and sample | Hands | Chips | bb/100 | Reported misses |

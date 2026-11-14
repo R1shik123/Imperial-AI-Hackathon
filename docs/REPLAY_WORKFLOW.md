@@ -19,7 +19,16 @@ foreach ($seats in @(6, 7, 8)) {
 
 Archive both arms and their manifests. Verify that each pair has the same deal, seat assignments, starting stacks and shared board prefix. A hand can end before the full board is dealt. Keep each opponent policy fixed and reset its memory at the start of a round. Use fresh seeds and a lineup excluded from tuning for confirmation. Estimate uncertainty across independent paired rounds, since a player can adapt across the hands within a round. Report results and timing failures by table size. Set up the published finalist before running the tight field. [Training setup](../TRAINING.md) · [ACPC duplicate-deal method](https://onlinelibrary.wiley.com/doi/abs/10.1609/aimag.v34i2.2474)
 
-For ongoing collection, run `sparring.py` and pass the printed session’s `replays` directory to the analyzer. Each round records the tested source hash and the dealer’s full cards.
+For ongoing review, run the following commands in separate terminals. On Windows, run `py -3.12 replay_queue.py --save-token` once to store the read-only team token encrypted to the current Windows user. Other systems read `IMPERIAL_POKER_DATA_TOKEN` from the environment. The normal downloader uses the same credential.
+
+```powershell
+py -3.12 sparring.py --timeout 25 --inbox training-data/review/inbox
+py -3.12 replay_queue.py --watch --limit 5
+```
+
+The worker checks for completed rounds every five minutes. Round IDs and review progress persist in `training-data/review/queue.sqlite3`. It starts with our v4 architecture and orders each queue by bb/100 from lowest to highest. When both have work, every five review slots include three ladder and two internal games. When a source is empty, the other uses the available slots. Errors retry on a later poll. Read `training-data/review/LATEST.md` for the queue status and links to hand-level reviews. Write aggregate findings and paired test results to the tracked ladder report when they warrant a code or strategy change.
+
+Sparring plays the current `bot.py` and retains 32 recent dealer replays. The inbox gets a selected 1,000-hand game at most once every five minutes, rotating table size and lineup. It keeps up to 12 pending internal games and logs when the cap is reached. The worker keeps an immutable copy of each reviewed game for reproduction. Local reports, raw replays and authenticated results stay in ignored directories. To stop the queue after a poll, create `training-data/review/stop`. Each sparring session prints its own stop-file location.
 
 ## Official Imperial rounds
 

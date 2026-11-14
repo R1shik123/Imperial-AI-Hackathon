@@ -19,25 +19,43 @@ Event format (in "events"):
 import argparse
 from getpass import getpass
 import json
-import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 import urllib.error
 import urllib.parse
 import urllib.request
 
+from replay_credentials import replay_token
+
+
+class ReplayRequestError(RuntimeError):
+    pass
+
+
+class SameOriginRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        original = urllib.parse.urlsplit(req.full_url)
+        target = urllib.parse.urlsplit(newurl)
+        if (original.scheme, original.netloc) != (target.scheme, target.netloc):
+            raise ReplayRequestError('Replay API redirected to another origin')
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
 
 def get(site, path, token):
-    req = urllib.request.Request(site.rstrip("/") + path, headers={"Authorization": "Bearer " + token})
+    req = urllib.request.Request(site.rstrip("/") + path, headers={
+        'Authorization': 'Bearer ' + token,
+        'Accept': 'application/json',
+        'User-Agent': 'ImperialPokerReplay/1',
+    })
+    client = urllib.request.build_opener(SameOriginRedirect())
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with client.open(req, timeout=20) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
-        try:
-            msg = json.loads(e.read()).get("error")
-        except Exception:
-            msg = None
-        raise SystemExit("%s: %s" % (e.code, msg or e.reason))
+        e.close()
+        raise ReplayRequestError(f'Replay API returned HTTP {e.code}') from None
+    except (OSError, ValueError) as e:
+        raise ReplayRequestError(f'Replay API request failed ({type(e).__name__})') from None
 
 
 def save_round(path, data):
@@ -59,7 +77,7 @@ def main():
     ap.add_argument("--site", default="https://imperialaihack.com")
     ap.add_argument("--out", type=Path, default=Path("hands"))
     a = ap.parse_args()
-    token = (a.token or os.getenv("IMPERIAL_POKER_DATA_TOKEN") or getpass("Team data token: ")).strip()
+    token = (a.token or replay_token() or getpass("Team data token: ")).strip()
     if not token:
         ap.error("the team data token is empty")
     res = get(a.site, "/api/poker/results", token)
@@ -91,4 +109,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except ReplayRequestError as exc:
+        raise SystemExit(str(exc)) from None

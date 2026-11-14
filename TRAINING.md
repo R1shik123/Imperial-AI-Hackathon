@@ -27,7 +27,7 @@ Use `--seats 6`, `7` or `8` to select a table size. Repeat `--opponent` to contr
 py -3.12 sparring.py
 ```
 
-The command starts a mixed or tight 1,000-hand round at each table size in rotation. It loads and hashes the current bot once per round, so each replay corresponds to the file that played. The session keeps round summaries and the 32 latest full replays under `training-data/sparring/`. Run `analyze_training.py` on that session’s `replays` folder. Press Ctrl+C in the foreground or create a file named `stop` in the printed session directory to finish the current round and exit.
+The command starts a mixed or tight 1,000-hand round at each table size in rotation. It loads and hashes the current bot once per round, so each replay corresponds to the file that played. The session keeps round summaries and the 32 latest full replays under `training-data/sparring/`. Run `analyze_training.py` on that session’s `replays` folder or send selected rounds to the five-minute review queue. Press Ctrl+C in the foreground or create a file named `stop` in the printed session directory to finish the current round and exit. [Replay queue setup](docs/REPLAY_WORKFLOW.md#internal-matches)
 
 ## Hosted platforms
 
