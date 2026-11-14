@@ -1,6 +1,6 @@
 # Imperial ladder replay findings
 
-## Current architecture, Saturday rounds 13–36
+## Current architecture, Saturday rounds 13–37
 
 The first-party v4 build (`547baadf2639`) played rounds 13–21. The v5 build (`ce420ff4555f`) fixed position indexing at six seats and first played round 22. Its first nine rounds were all seven-seat tables, where the position thresholds are identical to v4. The lineups and deals vary between rounds. [Imperial results](https://imperialaihack.com/pokerbots#team)
 
@@ -23,6 +23,7 @@ The first-party v4 build (`547baadf2639`) played rounds 13–21. The v5 build (`
 | 35 | v5 | 8 | −682 | −3.4 | 0 |
 | 36 | v5 | 8 | −7,043 | −35.2 | 0 |
 | 22–36 total | v5 | 6–8 | −50,126 | −16.7 | 1 |
+| 37 | v6 | 8 | +8,625 | +43.1 | 0 |
 
 ### What drove the losses
 
@@ -41,7 +42,7 @@ The exact v5 heads-up range model uses all 45,540 compatible opponent-pocket and
 
 A narrow candidate checks a marginal made hand out of position on the turn after the sole opponent made a large raise over our opening flop bet. It preserves private flush draws and stronger made hands. In three official replay rounds it changed four turn leads, including both round 32 loss lines and round 33 hand 472, and preserved nine sampled winning controls. The fourth changed lead had earned 376 chips by making the opponent fold. On 15 paired local rounds, only three matched-prefix target decisions changed and gained 376 chips combined. The candidate still called when a simulated opponent answered the check with a shove in both round 32 fixtures. This limits the potential benefit to changing the betting path and cannot establish overall win-rate uplift.
 
-Imperial accepted the 30.0 KB turn-check revision (`fb00f2bab014`) just before 18:00 UTC. The exact file completed 600 uncapped and 200 capped smoke hands with zero timeouts, errors, illegal actions or exhausted banks. The newly added regression tests cover marginal holdings, premium pairs, true two pair, draws, position and a small prior raise. The candidate is also playing continuous sparring. [Upload portal](https://imperialaihack.com/pokerbots#team)
+Imperial accepted the 30.0 KB turn-check revision (`fb00f2bab014`) just before 18:00 UTC. The exact file completed 600 uncapped and 200 capped smoke hands with zero timeouts, errors, illegal actions or exhausted banks. The regression tests cover marginal holdings, premium pairs, true two pair, draws, position and a small prior raise. Its first counted round, Saturday 37, ended the eight-round losing streak with +8,625 chips (+43.1 bb/100) over 1,000 hands, zero misses and 1.80 s of reported decision time. That one round does not establish the change’s long-run advantage. [Upload portal](https://imperialaihack.com/pokerbots#team)
 
 ### Other candidates tested for the turn losses
 
