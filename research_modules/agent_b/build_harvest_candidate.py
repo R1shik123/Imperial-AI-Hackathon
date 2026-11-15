@@ -31,7 +31,7 @@ _spec.loader.exec_module(_b1)
 
 FLAGS = ('b1_river_call', 'commit_gate', 'small_bet_defense', 'river_underbluff', 'bayes_exploit',
          'nut_value_sizing', 'tiny_donk_punish', 'river_block_punish', 'size_jitter', 'limp_punish',
-         'minraise_punish', 'premium_squeeze')
+         'minraise_punish', 'premium_squeeze', 'onepair_discipline')
 
 MIT_NOTICE = '''# ---------------------------------------------------------------------------------------------------
 # Harvest features (Agent B, 15 Nov 2026). Logic and code below are ported from MIT-licensed bots:
@@ -351,6 +351,15 @@ AGENT_METHODS = '''    def harvest_observe(self, summary):
                 extra += base * scale
         if HARVEST['small_bet_defense'] and street in (1, 2) and price <= 0.25:
             extra -= 0.012
+        if HARVEST['onepair_discipline'] and street >= 2 and len(opponents) == 1 and 0.30 <= tier <= 0.59 \
+                and price >= 0.25:
+            # One pair facing a half-pot-or-bigger turn/river bet from a player who already bet or raised on an
+            # earlier postflop street of this hand (the ladder AQ-vs-two-pair call-down; londrwus one-pair rules).
+            villain = opponents[0]
+            repeated = any(event['seat'] == villain and event['action'] == 'raise' and
+                           0 < STREETS[event['street']] < street for event in state['history'])
+            if repeated and not (street == 2 and harvest_strong_draw([CARDS[c] for c in state['hole_cards']], board)):
+                extra += 0.10 if street == 2 else 0.12
         if len(opponents) == 1:
             villain = opponents[0]
             if HARVEST['river_underbluff'] and street == 3 and call >= 0.66 * pot and villain < len(self.hstats):
