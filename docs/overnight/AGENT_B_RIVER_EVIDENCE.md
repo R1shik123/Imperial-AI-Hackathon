@@ -121,3 +121,18 @@ python research_modules/agent_b/river_dataset.py <records_root> data_e1.jsonl
 python research_modules/agent_b/river_model.py data_e1.jsonl --brief --hero-only-fit --only-fold --min-tier 0.30 --export model_b1.json
 python research_modules/agent_b/threebet_spots.py <records_root>
 ```
+
+## Addendum (02:05Z): seat update with a smaller cap
+
+Same B1 guards (fold-only, fit on our decisions, tiers 0.30–0.90), adding the per-seat shift at smaller caps:
+
+| Cap | Test A | Test B | exploiters (gear switch) | mixed | pressure |
+|---|---|---|---|---|---|
+| 0 (B1) | +3.9 ± 1.3 | +5.4 ± 0.8 | +4.2 ± 1.0 | +0.2 ± 1.1 | +1.7 ± 4.2 |
+| 0.1 | +4.4 ± 1.2 | +5.5 ± 0.8 | +4.1 ± 1.0 | −0.0 ± 1.2 | +2.6 ± 2.8 |
+| 0.2 | +4.9 ± 1.2 | +5.4 ± 0.9 | +3.3 ± 1.2 | +0.2 ± 1.2 | +2.0 ± 2.8 |
+| 0.3 | +5.2 ± 1.2 | +4.6 ± 1.1 | +1.2 ± 1.6 | +0.7 ± 1.5 | +0.9 ± 2.8 |
+
+Prior strength 20 instead of 8 changes little. **Recommendation:** build B1 without the seat shift first. Against gear-switchers the gain falls monotonically as the cap grows, and the gain on the held-out families is flat. A cap-0.1 variant is a possible second ablation, but it's not worth the extra code before 09:00.
+
+No other `codex/overnight/*` branches or `main` commits from A or C were visible at 02:05Z.
