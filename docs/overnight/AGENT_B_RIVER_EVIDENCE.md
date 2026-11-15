@@ -136,3 +136,20 @@ Same B1 guards (fold-only, fit on our decisions, tiers 0.30–0.90), adding the 
 Prior strength 20 instead of 8 changes little. **Recommendation:** build B1 without the seat shift first. Against gear-switchers the gain falls monotonically as the cap grows, and the gain on the held-out families is flat. A cap-0.1 variant is a possible second ablation, but it's not worth the extra code before 09:00.
 
 No other `codex/overnight/*` branches or `main` commits from A or C were visible at 02:05Z.
+
+## Addendum (09:05Z): B1 transfer check on ladder river calls
+
+This uses the 54 Saturday ladder rounds already on this machine, scored after 09:00 London. Ladder records show only our cards. A heads-up river call closes the action, so its value is still exact: `gain_call = result + contrib_before`. The features are the same as in `river_dataset.py`, and B1's coefficients were not refit. The tool is `research_modules/agent_b/ladder_b1.py <hands_dir> model_b1.json [version...]`.
+
+| Our versions | Rounds | Eligible calls | B1 folds | Folded calls won | bb saved / lost | Delta vs actual |
+|---|---|---|---|---|---|---|
+| v3–v6 pooled | 54 | 412 | 91 | 16 (17.6%) | +2,211 / −929 | **+2.37 ± 0.74 bb/100** |
+| v5 | 15 | 97 | 19 | 2 | +461 / −60 | +2.67 ± 0.73 |
+| v6 | 18 | 85 | 13 | 5 | +234 / −328 | −0.52 ± 0.81 |
+
+- **Calibration transfers.** On eligible ladder calls, the model's predicted share tracks the observed win rate in every bin: 0.45 vs 0.46, 0.54 vs 0.55, 0.64 vs 0.70. The one shortfall is the 0.3 bin, at p 0.35 vs 0.27 won, where ladder bettors are a little stronger than predicted. That points to folding slightly more, not less.
+- **Folded spots overall.** The folded calls average −14.1 bb each against +9.7 bb for the calls B1 keeps. Mid pair accounts for most of the saving: 68 folds, +851 bb.
+- **v6 on its own is a small sample.** It has 13 folds, and one losing fold is a 105 bb top-pair win. v6 already folds more of these spots than v5 did, so B1 fires only 0.7 times per round there. That result is not evidence against B1, but it isn't evidence for it either. B1's ladder value comes from the same leak class across v3–v6.
+- **Reading this against the 60/40 rule.** Ladder transfer is positive pooled and positive on v5, and neutral on v6 with n = 13. Internal held-out results are +3.9 and +5.4. My recommendation stands: build B1 fold-only, then confirm with C's fresh-seed paired games before release.
+
+As of 09:00Z there were still no A or C branches on the remote.
