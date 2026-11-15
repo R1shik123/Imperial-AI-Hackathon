@@ -4,12 +4,13 @@ Use the official Imperial engine for final comparisons. `bench.py` seats our Pyt
 
 ## Sparring opponents
 
-The continuous pool has 19 distinct opponent entries across five lineups. Three published Fullhouse policies run under Imperial's blinds and stack resets with up to two seconds per opponent action. They prefer native `eval7` and use a standard-library evaluator on a clean Python installation. Replays report the evaluator each opponent loaded. Lucas uses the upstream equity budgets. Advit’s Bayesian Exploiter uses all 169 sampled preflop buckets from the original warmup. [Packaged opponents and provenance](packaging/README.md)
+The continuous pool has 22 distinct opponent entries across six lineups. Six published Fullhouse policies run under Imperial's blinds and stack resets with up to two seconds per opponent action. The three added finalists require native `eval7`, and ZealousEar also requires NumPy for its shipped model files. Replays report the evaluator each opponent loaded. Lucas uses the upstream equity budgets. Advit’s Bayesian Exploiter uses all 169 sampled preflop buckets from the original warmup. [Packaged opponents and provenance](packaging/README.md) · [Finalist comparison](docs/FINALIST_SPARRING.md)
 
-To match the native evaluator used on the Windows training machine, install the pinned version in the runner's Python environment. On Windows use `py -3.12 -I -m pip install -r requirements-sparring.txt`. On Linux or a Codespace, use `python3.12 -m pip install -r requirements-sparring.txt` inside the environment you use for sparring. The opponent subprocess uses Python's isolated mode, so install into that environment's regular package directory rather than with `--user`.
+Install the pinned packages in the runner's Python environment before using the full rotation. On Windows use `py -3.12 -I -m pip install -r requirements-sparring.txt`. On Linux or a Codespace, use `python3.12 -m pip install -r requirements-sparring.txt` inside the environment you use for sparring. The opponent subprocess uses Python's isolated mode and reads that environment's regular package directory.
 
 | Lineup | What it tests |
 | --- | --- |
+| `finalists` | Six seats with Gunslinger, londrwus, ZealousEar, Lucas and Vikram. Tests different range, sizing and opponent-model strategies from published submissions. |
 | `exploiters` | Three published Fullhouse policies, an opponent that switches gears, preflop squeezes, repeated turn and river betting, and out-of-position check-raises. |
 | `adaptive` | Lucas Hsu and Vikram v12 plus a river overbettor, a nit, a wide scripted profile, a station and the kit's tight-aggressive bot. |
 | `mixed` | Lucas, a nit, a loose-aggressive bot, an all-in specialist, a balanced bot, the kit's tight-aggressive bot and its calling station. |
@@ -23,7 +24,7 @@ py -3.12 bench.py bot.py --field adaptive --seats 8 --rounds 8 --jobs 1 --timeou
 py -3.12 analyze_training.py training-data/ladder-eight/candidate
 ```
 
-Use `--seats 6`, `7` or `8` to select a table size. Repeat `--opponent` to control the field, with any empty seats filled by the bundled opponents. Use `--vs path/to/baseline.py` to compare versions on the same seats and deal seeds. Review the biggest losses alongside their actions and the timing and legality counters. Confirm strategy changes with fresh seeds and additional lineups.
+Use `--seats 6`, `7` or `8` to select a table size. The `finalists` lineup uses `--seats 6`. Repeat `--opponent` to control the field, with any empty seats filled by the bundled opponents. Use `--vs path/to/baseline.py` to compare versions on the same seats and deal seeds. Use `compare_opponents.py` to put v6 and a challenger in the same six-seat game and swap their seats on the same deal sequence. Review the biggest losses alongside their actions and the timing and legality counters. Confirm strategy changes with fresh seeds and additional lineups.
 
 ### Continuous local sparring
 
@@ -31,7 +32,7 @@ Use `--seats 6`, `7` or `8` to select a table size. Repeat `--opponent` to contr
 py -3.12 sparring.py
 ```
 
-The command rotates 1,000-hand games through all five lineups at six, seven and eight seats. It loads and hashes the current bot once per round, so each replay corresponds to the file that played. The session keeps round summaries and the 32 latest full replays under `training-data/sparring/`. Run `analyze_training.py` on that session’s `replays` folder or send selected rounds to the five-minute review queue. Press Ctrl+C in the foreground or create a file named `stop` in the printed session directory to finish the current round and exit. [Replay queue setup](docs/REPLAY_WORKFLOW.md#internal-matches)
+The command rotates 1,000-hand games through 16 lineup and table-size combinations. The five other lineups run at six, seven and eight seats. It loads and hashes the current bot once per round, so each replay corresponds to the file that played. The session keeps round summaries and the 32 latest full replays under `training-data/sparring/`. Run `analyze_training.py` on that session’s `replays` folder or send selected rounds to the five-minute review queue. Press Ctrl+C in the foreground or create a file named `stop` in the printed session directory to finish the current round and exit. [Replay queue setup](docs/REPLAY_WORKFLOW.md#internal-matches)
 
 ## Hosted platforms
 
@@ -46,7 +47,7 @@ The hosted driver exports each hero decision, the settled hand summary, and a ba
 
 Open Poker’s public and private competitions are six-max. Its public tables carry stacks across hands. Use it as a separate six-seat benchmark if that format is wanted. [Open Poker game rules](https://docs.openpoker.ai/platform/game-rules/) · [Private competitions](https://docs.openpoker.ai/compete/private-competitions/)
 
-Generated replays and downloaded sparring code live under ignored `training-data/`. Local dealer replays expose dealt cards for offline analysis. Keep those files out of any live agent’s input.
+Generated replays and exploratory source clones live under ignored `training-data/`. The active opponents and required model assets are tracked under `packaging/`. Local dealer replays expose dealt cards for offline analysis. Keep those files out of any live agent’s input.
 
 ## Official ladder replays
 

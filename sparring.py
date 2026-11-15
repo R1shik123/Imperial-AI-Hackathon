@@ -12,12 +12,12 @@ import sys
 from tempfile import NamedTemporaryFile
 from time import monotonic, sleep, time_ns
 
-from bench import FIELDS, HERE, MAX_DECISION_MS, OPPONENT_DEPENDENCIES, one
+from bench import FIELDS, FIELD_SIZES, HERE, MAX_DECISION_MS, OPPONENT_DEPENDENCIES, one
 
 
 INBOX_INTERVAL = 300
 INBOX_LIMIT = 12
-ROTATION = ('exploiters', 'adaptive', 'mixed', 'pressure', 'tight')
+ROTATION = ('finalists', 'exploiters', 'adaptive', 'mixed', 'pressure', 'tight')
 
 
 def publish_replay(replay, inbox, session_name):
@@ -104,7 +104,8 @@ def main():
     print(f'Sparring logs: {session}. Create {stop.name} in that folder to stop after the current round.', flush=True)
     if inbox is not None:
         print(f'Replay inbox: {inbox} (up to {INBOX_LIMIT} pending reviews).', flush=True)
-    fields = tuple((field, seats) for seats in (6, 7, 8) for field in ROTATION)
+    fields = tuple((field, seats) for seats in (6, 7, 8) for field in ROTATION
+                   if field not in FIELD_SIZES or seats in FIELD_SIZES[field])
     first_seed = time_ns()
     recent = deque()
     overdue = deque()

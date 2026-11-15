@@ -1,1 +1,2 @@
 /bot.py text eol=lf
+/packaging/finalist_sources/** -text

@@ -1,6 +1,6 @@
 # Packaged open-source bot: Lucas Hsu's Fullhouse finalist
 
-`lucas_bot_packaged.py` is the `Agent` used for sparring across all five continuous fields. It is built from Lucas Hsu's published Fullhouse finalist (`v16_squeeze_C_metacap`, MIT license, pinned at commit 8b98ee3e, SHA-256 `ffa1ac50…`). The historical `field/fullhouse_lucas.py` entry also uses this build. [Upstream source](https://github.com/lucashsu007-create/fullhouse-hackathon-write-up-repo/tree/8b98ee3efce3b224177609352258dc86db901cce) · [Full license](LICENSE-lucas)
+`lucas_bot_packaged.py` is the `Agent` used for sparring across all six continuous fields. It is built from Lucas Hsu's published Fullhouse finalist (`v16_squeeze_C_metacap`, MIT license, pinned at commit 8b98ee3e, SHA-256 `ffa1ac50…`). The historical `field/fullhouse_lucas.py` entry also uses this build. [Upstream source](https://github.com/lucashsu007-create/fullhouse-hackathon-write-up-repo/tree/8b98ee3efce3b224177609352258dc86db901cce) · [Full license](LICENSE-lucas)
 
 **Rebuild:**
 
@@ -55,3 +55,7 @@ The local port shares Lucas's evaluator selection. Its adapter sets the Imperial
 `advit_bayesian.py` adapts the MIT-licensed Bayesian Exploiter from Advit’s Fullhouse repository at `e504793d480b1b975f25258d25939b45c6dbd5a4`. The upstream source SHA-256 is `4d8b2772b9b7387c00b3ccbe33343618f13720be7841ea2ab806d062a92db738`. This repository includes multiple strategies. This port uses the Bayesian Exploiter policy. [Pinned source](https://github.com/advitrocks9/fullhouse-bot/blob/e504793d480b1b975f25258d25939b45c6dbd5a4/bots/competitors/bayesian_exploiter/bot.py) · [Full license](LICENSE-advit)
 
 The port loads `advit_preflop.json`, generated once by running the upstream `_mc_equity_vs_random(cards, 1500)` on every `_all_buckets()` representative with seed `60071` and `eval7` 0.1.11. Startup checks all 169 entries before constructing the 1,326-combo ordering. This gives the policy its full warmup table within normal local startup time. The adapter supplies the current history and prior voluntary actions for its opponent model. It uses the source's range-filtered sampling postflop.
+
+## Six-seat finalists
+
+`gunslinger_finalist.py`, `londrwus_finalist.py` and `zealous_finalist.py` use the published policy source in `finalist_sources/` under its original license. The adapter maps the Imperial history, seat positions and legal bets to the source's chip units. ZealousEar includes the model files from its submitted finals archive. The runner records hashes for the policy, adapter and model files. Install `requirements-sparring.txt` before running the six-seat `finalists` lineup. [Source pins and match results](../docs/FINALIST_SPARRING.md)

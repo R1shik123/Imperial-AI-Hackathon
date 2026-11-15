@@ -22,11 +22,25 @@ MAX_DECISION_MS = 25.0
 LUCAS = 'packaging/lucas_bot_packaged.py'
 VIKRAM = 'packaging/vikram_bot.py'
 ADVIT = 'packaging/advit_bayesian.py'
+GUNSLINGER = 'packaging/gunslinger_finalist.py'
+LONDRWUS = 'packaging/londrwus_finalist.py'
+ZEALOUS = 'packaging/zealous_finalist.py'
 FULLHOUSE_ADAPTER = 'packaging/fullhouse_adapter.py'
+FINALIST_SUPPORT = (FULLHOUSE_ADAPTER, 'packaging/fullhouse_sixmax.py')
+FINALIST_SOURCE = 'packaging/finalist_sources'
+ZEALOUS_FILES = (
+    'bot.py', 'src/__init__.py', 'src/bot.py', 'src/commitment.py', 'src/equity.py', 'src/hand_features.py',
+    'src/opponent_model.py', 'src/postflop.py', 'src/preflop_lookup.py', 'src/ranges.py', 'src/sizing.py',
+    'src/timeout_guard.py', 'data/field_priors.npz', 'data/flop_buckets.npz', 'data/flop_strategy.npz',
+    'data/preflop_blueprint.npz',
+)
 BALANCED_SUPPORT = ('field/_lib.py', 'field/balanced.py', 'engine/cards.py')
 OPPONENT_DEPENDENCIES = {
     VIKRAM: (LUCAS, FULLHOUSE_ADAPTER),
     ADVIT: (LUCAS, FULLHOUSE_ADAPTER, 'packaging/advit_preflop.json'),
+    GUNSLINGER: (*FINALIST_SUPPORT, f'{FINALIST_SOURCE}/gunslinger/bot.py'),
+    LONDRWUS: (*FINALIST_SUPPORT, f'{FINALIST_SOURCE}/londrwus/bot.py'),
+    ZEALOUS: (*FINALIST_SUPPORT, *(f'{FINALIST_SOURCE}/zealousear/{file}' for file in ZEALOUS_FILES)),
     'field/fullhouse_lucas.py': (LUCAS,),
     'field/gear_switch.py': ('field/lag.py', 'field/nit.py', 'field/persona.py', 'field/_lib.py'),
     **{f'field/{name}.py': BALANCED_SUPPORT
@@ -48,6 +62,7 @@ FIELDS = {
                  "field/station.py", "examples/tight_aggressive.py"],
     "exploiters": [ADVIT, LUCAS, VIKRAM, "field/gear_switch.py", "field/squeezer.py",
                    "field/barreller.py", "field/check_raiser.py"],
+    "finalists": [GUNSLINGER, LONDRWUS, ZEALOUS, LUCAS, VIKRAM],
     # Copies of real opponents' stats (softer than the real ladder).
     "soft": ["field/joca.py", "field/shover.py", "field/lag.py", "field/nit.py",
              "field/station.py", "field/v1.py", "examples/tight_aggressive.py"],
@@ -55,6 +70,7 @@ FIELDS = {
     "tough": ["field/v1.py", "field/v2.py", "field/v2b.py", "field/shover.py",
               "field/nit.py", "field/station.py", "examples/tight_aggressive.py"],
 }
+FIELD_SIZES = {'finalists': (6,)}
 
 
 class CandidatePlayer(SubprocessPlayer):
@@ -196,6 +212,8 @@ def main():
             ap.error(f'{bot} must be a bot file no larger than 200 KB')
     if len(a.opponent) >= a.seats:
         ap.error('leave one seat for the candidate')
+    if a.field in FIELD_SIZES and a.seats not in FIELD_SIZES[a.field]:
+        ap.error(f'--field {a.field} requires --seats 6')
     lineup = a.opponent + [os.path.join(HERE, f) for f in FIELDS[a.field]]
     a.lineup = [os.path.abspath(p) for p in lineup[:a.seats - 1]]
     if a.vs:
