@@ -1,0 +1,1 @@
+This file verifies that Codex can write to this repository through the GitHub connection.
