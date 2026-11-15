@@ -90,6 +90,7 @@ def parse_hand(h, seat_ev, hero, meta, rows):
                            action=a, call_amt=call_amt, contrib_before=contrib[s], end_stack=h['end'][s], final_pot=final_pot, price=call_amt / final_pot,
                            bet_frac=(bets[bettor] - bets[s]) / max(1, pot_before_bet),
                            is_raise=int(bets[s] > 0), commit=call_amt / max(1, rem), allin=int(call_amt >= rem),
+                           opp_allin=int(2000 - contrib[bettor] <= 0),
                            b_large_flop=large[bettor][1], b_large_turn=large[bettor][2],
                            b_aggr_flop=aggr[bettor][1], b_aggr_turn=aggr[bettor][2],
                            b_pre_aggr=int(pre_aggr == bettor), tier=tier, cat=cat,

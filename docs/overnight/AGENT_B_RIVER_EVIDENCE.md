@@ -153,3 +153,27 @@ This uses the 54 Saturday ladder rounds already on this machine, scored after 09
 - **Reading this against the 60/40 rule.** Ladder transfer is positive pooled and positive on v5, and neutral on v6 with n = 13. Internal held-out results are +3.9 and +5.4. My recommendation stands: build B1 fold-only, then confirm with C's fresh-seed paired games before release.
 
 As of 09:00Z there were still no A or C branches on the remote.
+
+## Check-in (10:50Z): B takes the build role for B1
+
+| Field | Value |
+|---|---|
+| role | B, taking over A's build and C's paired test under master-prompt step 5 (no A or C checkpoint since the start) |
+| task_id | `b1-build-pair-e2` |
+| epoch | 2 |
+| status | `running` |
+| base_sha | `dc62c46` (v6 `bot.py` unchanged, identical to `009492e`) |
+| branch | `codex/overnight/b-river-evidence-e1` |
+| artifacts | `research_modules/agent_b/build_b1_candidate.py`, `check_b1_records.py`, `pair_e2_run.sh` |
+
+**Candidate.** `python research_modules/agent_b/build_b1_candidate.py bot.py <out>` makes three single-match patches to v6: an `exp, log` import, the B1 functions, and one fold gate just before v6's river `return CALL`. The output sha256 is `c3f23d8a…6112`, 33,872 bytes, standard library only. Live `bot.py` is not touched.
+
+**Checks before the paired run:**
+- All 8 handoff fixtures match: predicted share to four decimals, and the call/fold decision.
+- A synthetic line gives the expected large-turn, pre-aggressor and bet-fraction features.
+- The recorded native smoke (pressure, 7 seats, 6 rounds, seed 1390000) is consistent. All 40 eligible candidate calls have p ≥ price. All 6 matched-prefix folds are B1 folds, with p < price. None gave up a winning call, and together they were worth +170 bb.
+- **Fixed-clock A/A:** v6 against a byte copy with `perf_counter` frozen, 3 exploiters rounds at 8 seats, gave identical replays and a difference of 0.0. At 6 jobs, one host-load timeout broke determinism, so the runs use 4 jobs.
+
+**Running:** fresh seeds 131xxxx (fixed clock) and 132xxxx (native, 25 ms, 10 s bank). The fields are pressure, adaptive, mixed, tight, exploiters, soft and tough, at 7 and 8 seats, 12 rounds each. That is 168,000 hands per arm per pass. B1 was fit on none of these seeds, and exploiters and tough remain held-out families. Six seats is still not run because `eval7` and `numpy` are missing on this host. The manifest is in `b_work/pair-e2/MANIFEST.txt` on the test host. Next action: audit both passes with `check_b1_records.py`, then report per-field paired effects.
+
+Since 10:34Z, `codex/poker-turn-validation-20261115` (Codex) reports a turn-raise candidate at +3.5 to +4.4 bb/100 with intervals crossing zero, and keeps v6. It is a separate street from B1 and does not touch the river call gate.
