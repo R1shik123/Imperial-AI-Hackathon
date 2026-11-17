@@ -157,17 +157,21 @@ def load_replay(root, row, token):
         return data, path
 
     archived = root / 'internal-replays' / path.name
-    if not archived.is_file():
+    try:
+        return read_json(archived), archived
+    except (FileNotFoundError, ValueError):
+        # Keep the inbox copy until the replay has been archived and reviewed.
         temporary = None
         try:
             with NamedTemporaryFile(dir=archived.parent, delete=False) as pending, path.open('rb') as replay:
                 temporary = Path(pending.name)
                 copyfileobj(replay, pending)
+            data = read_json(temporary)
             temporary.replace(archived)
+            return data, archived
         finally:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
-    return read_json(archived), archived
 
 
 def review(db, root, row, token, balanced):
